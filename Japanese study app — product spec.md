@@ -219,3 +219,6 @@ Every open question is settled, and these choices are applied throughout this sp
 | Who builds it | Claude, at a later stage | This spec is the brief for that build |
 | Running costs | Free | Firebase free (Spark) plan without Cloud Functions; Gemini API free tier; on-device text-to-speech |
 | Romaji | Kana only | No romaji anywhere; readings and furigana in kana |
+| Theme (15 dic) | Light only | No dark mode; the "Comfort" dark-mode item is dropped |
+| Class mode (15 dic) | A section-by-section smart notepad | Draw with a finger, page shows typed text; readings and meanings hidden until press-and-hold; looked-up words go to review |
+| Single-word capture (15 dic) | Gboard handwriting in keyboard capture | No standalone drawing canvas or draw-to-search; drawing lives in class mode |

@@ -26,26 +26,41 @@ Nihongo Script turns what a learner writes with a finger or types during Japanes
 | Android + web, no iOS | Android back gesture works everywhere; no iOS variants |
 | Personal use only | No accounts UI beyond sign-in, no sharing, no social features |
 | Input: drawing and keyboard only | No camera or microphone entry points anywhere |
+| Light theme only (15 dic) | No dark theme; one light palette for every screen |
+| Single words via Gboard (15 dic) | No standalone drawing screen: quick words use "Teclear" with Gboard's handwriting input; drawing happens in class mode |
 
 ## Android screens
 
-Four main areas: Capturar (capture), Lecciones (lessons), Repasar (review), Buscar (search). The canvas must open from anywhere in one tap.
+Four main areas: Capturar (capture), Lecciones (lessons), Repasar (practice), Buscar (search). Class mode opens from the home screen in one tap.
 
 | Screen | Purpose | Key elements | Priority |
 | --- | --- | --- | --- |
-| Capture home | Start a capture in one tap | Today's lesson name; large "write" and "type" actions; last 5 captures; due-review count | P1 |
-| Handwriting canvas | Write a kanji, word or line | Full-width canvas with optional square grid; candidate bar above it (top 5–10, scrollable); undo stroke, eraser, clear; entry-type picker; save | P1 |
-| Candidate preview | Check a candidate before choosing | Long-press sheet with reading and Spanish meaning; "search by components" fallback | P1 |
-| Keyboard capture | Type Japanese or a Spanish word | Text field; reverse-lookup results ("comer" → 食べる); type picker | P1 |
-| Class mode | Rapid capture during class | Full-screen canvas that stays open; saved items stack as small chips with timestamps; "unsure" toggle | P1 |
+| Capture home | Start class or a quick word | Today's lesson name; large "Clase" and "Teclear" actions; last captures; due-review count; "class in progress" card when a class is open | P1 |
+| ~~Handwriting canvas~~ | Removed 15 dic | Replaced by class mode (drawing) and Gboard handwriting in keyboard capture | — |
+| ~~Candidate preview~~ | Removed 15 dic | Alternatives now appear inline in class mode when a kanji is uncertain | — |
+| Keyboard capture | Type Japanese or a Spanish word | Text field (works with Gboard handwriting); reverse-lookup results ("comer" → 食べる); type picker | P1 |
+| Class mode | A smart notepad for the whole class | See "Class mode" below | P1 |
 | Entry detail | Everything about one entry | Recognized text with furigana; original ink thumbnail; meanings; tabs or sections for kanji breakdown, conjugations, grammar, examples, notes; audio button; AI marker; edit | P1 |
 | Kanji detail | One kanji in depth | Hero kanji; animated stroke order; on/kun readings in kana; meaning; radical and components; your words using it; look-alikes | P1 |
 | Review session | Spaced-repetition cards | Card front/back; grade buttons Otra vez / Difícil / Bien / Fácil; progress; session summary | P1 |
 | Writing practice | Write the kanji from its meaning | Prompt; canvas; stroke-order feedback overlay; show-answer | P1 |
 | Lesson list and lesson page | Browse class sessions | Lessons by date; a lesson page with all its entries in order; "unsure" filter | P2 |
-| Search | Find any entry | Search field with draw-to-search button; filters (type, lesson, tag, status); results list | P2 |
+| Search | Find any entry | Search field (Gboard handwriting covers drawing); filters (type, lesson, tag, status); results list | P2 |
 | Kanji map | See all kanji met | Grid coloured by mastery; group by radical or JLPT level | P2 |
-| Settings | Preferences | Level, furigana behaviour, fonts, theme, daily review limit, Gemini API key | P2 |
+| Settings | Preferences | Level, furigana behaviour, hidden readings in class, fonts, daily review limit, Gemini API key | P2 |
+| Practice hub | Choose how to practise | Repaso del día, Leer frases, Escribir kanji, words looked up in class, doubts, 5-minute session | Added |
+| Reading practice | Read handout sentences without help | Sentence without furigana; press and hold to look up (counts as help); reveal reading and translation; grade No pude / Con ayuda / Sin ayuda | Added |
+| Sign-in | Single personal account | Grid-paper style; Google or email link, no passwords | Added |
+
+### Class mode (decided 15 dic)
+
+- **Flow:** "Empezar la clase de hoy" opens a dialog to choose the first section. "Siguiente" opens the same dialog for each new activity. "Terminar" ends the class and opens "Fin de la clase".
+- **Section types (repeatable, custom titles allowed):** Kanji y vocabulario, Frases de la hoja, Lectura, Ejercicio, Vocabulario, Gramática, Frases útiles (conversation), Escucha, Notas. A custom title makes it Notas.
+- **Writing:** the user draws with a finger; the page shows typed text only. Just the word being written shows as ink, then converts. Uncertain kanji get a dashed red underline; tapping shows alternatives, "Redibujar" or "Después" (goes to the inbox).
+- **Readings hidden by default:** no automatic furigana or meanings. Press and hold a word to look it up; looked-up words get a mark and go to review. Kanji learned today are underlined in the handout sentences.
+- **Conversation classes:** a kana bar ("Oído") for words heard but not yet known in kanji, with a kanji guess revealed on tap.
+- **After class:** "Fin de la clase" lists what becomes cards per section; sections can be renamed, merged, retyped, reordered or deleted afterwards. A "class in progress" card on home resumes an open class.
+- **Explanations:** highlight → "Explicar" opens an AI sheet (short answer, comparison, examples, follow-up question). Offline they are queued; failures offer retry, retry later, and a dictionary fallback.
 
 ## Web screens
 
@@ -71,7 +86,7 @@ Design these once and reuse them on both platforms.
 
 - **Furigana text:** kanji with kana above; per-kanji hidden state for known kanji; tap to reveal.
 - **Candidate bar:** horizontal chips, first one highlighted, scrollable; long-press affordance.
-- **Drawing canvas:** grid on/off, current stroke distinguishable from finished ones, tools (undo, eraser, clear).
+- **Drawing canvas:** now the class notepad: ruled paper, current word as ink, tools (pen, highlighter, eraser, lasso, doubt, keyboard, undo).
 - **Entry card (list item):** type icon, main text with furigana, short Spanish meaning, status dot, lesson/date.
 - **Ink thumbnail:** the user's original strokes at small size, tappable to enlarge.
 - **Kanji tile:** character, stroke count, mastery level.
@@ -87,7 +102,8 @@ Design these once and reuse them on both platforms.
 - Enrichment: saved but still loading (skeleton), complete, failed (retry), offline (queued).
 - Empty states: first launch, empty lesson, nothing due today, no search results.
 - Sync: offline banner, syncing, conflict on an entry.
-- Light and dark theme for every P1 screen.
+- ~~Light and dark theme for every P1 screen~~ — light theme only (15 dic).
+- All of the above are shown on real screens (Android and web "Estados" rows), not only on the components board.
 
 ## Sample content
 
@@ -122,7 +138,8 @@ Use real N3-level content in every mockup instead of lorem ipsum; Japanese text 
 - Kana only: no romaji anywhere, including search results and review cards.
 - Interface text in Spanish; Japanese content never translated in place, only explained beside it.
 - Every screen respects the system font size setting and works with a screen reader; the canvas has an alternative (keyboard capture) for anyone who can't draw.
-- The user's original ink is always reachable from the entry it produced.
+- The user's original ink is always stored and reachable from the entry it produced, even though class mode shows typed text.
+- Icons are always drawn line icons, never text characters.
 
 **Out of scope**
 
