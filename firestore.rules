@@ -1,0 +1,26 @@
+rules_version = '2';
+
+// Nihongo Script: each signed-in user can only read and write their own data,
+// stored as users/{uid}/{collection}/{id} = { u, dev, d?, del? }.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{col}/{id} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function validCollection() {
+        return col in ['notebooks', 'lessons', 'entries', 'cards', 'classes', 'reviewLog', 'settings'];
+      }
+      function validDoc() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['u', 'dev', 'd', 'del'])
+          && d.u is number
+          && (!('d' in d) || (d.d is string && d.d.size() < 1000000))
+          && (!('dev' in d) || d.dev is string);
+      }
+      allow read: if isOwner() && validCollection();
+      allow create, update: if isOwner() && validCollection() && validDoc();
+      allow delete: if false; // deletions travel as tombstones ({ del: true })
+    }
+  }
+}
