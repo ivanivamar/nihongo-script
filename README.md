@@ -64,7 +64,7 @@ Stack: Expo SDK 58 + Expo Router (one codebase for Android and web), Zustand per
 
 ## Android APK (GitHub Actions)
 
-`.github/workflows/android.yml` builds an installable APK on every push to `main` (and by hand from Actions › Android APK › Run workflow). It generates the Android project with `expo prebuild`, builds a release APK for arm64 phones, signs it with your key, and attaches it to the run under *Artifacts*. Push a tag (`git tag v1.0 && git push --tags`) to also publish it as a GitHub Release you can download straight from the phone.
+`.github/workflows/android.yml` builds an installable APK on every push to `main` (and by hand from Actions › Android APK › Run workflow). It generates the Android project with `expo prebuild`, builds a release APK for arm64 phones, signs it with your key, and publishes it on the repository's **Releases** page (tag `build-N`, marked as the latest), so you can download the newest APK straight from the phone.
 
 One-time setup:
 
@@ -73,7 +73,7 @@ One-time setup:
 3. **GitHub › Settings › Secrets and variables › Actions › New repository secret**, five of them:
    - `GOOGLE_SERVICES_JSON`: the whole contents of `google-services.json`
    - `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`: copy them from `signing/github-secrets.txt`
-4. Push. The build takes about 15–25 minutes the first time (Gradle caches after that). On the phone, open the APK and allow installing from that source.
+4. Push. The build takes about 15–25 minutes the first time (Gradle caches after that). On the phone, open the latest release, download the APK, and allow installing from that source.
 
 `plugins/withReleaseSigning.js` is what makes the release build use your key: it reads the four `ANDROID_*` values from the environment, so the key never lives in the repository.
 

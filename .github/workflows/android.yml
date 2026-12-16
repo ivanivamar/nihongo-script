@@ -7,6 +7,7 @@
 # Repository secrets it needs (Settings › Secrets and variables › Actions); the values
 # for the four ANDROID_* ones are in signing/github-secrets.txt:
 #   GOOGLE_SERVICES_JSON       contents of google-services.json from Firebase (Android app)
+#   FIREBASE_API_KEY           the Firebase web apiKey (the app's sync and sign-in use it)
 #   ANDROID_KEYSTORE_BASE64    the release key, base64
 #   ANDROID_KEYSTORE_PASSWORD
 #   ANDROID_KEY_ALIAS
@@ -61,6 +62,16 @@ jobs:
             exit 1
           fi
           echo "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=$WEB_CLIENT_ID" >> "$GITHUB_ENV"
+
+      - name: Firebase API key
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+        run: |
+          if [ -z "$FIREBASE_API_KEY" ]; then
+            echo "::error::Falta el secreto FIREBASE_API_KEY (Firebase › Configuración del proyecto › app web › apiKey)."
+            exit 1
+          fi
+          echo "EXPO_PUBLIC_FIREBASE_API_KEY=$FIREBASE_API_KEY" >> "$GITHUB_ENV"
 
       - name: Release signing key
         env:
