@@ -1,0 +1,47 @@
+/*
+ * Tokens from the Nihongo Script design canvas: papel washi, tinta sumi, one vermilion
+ * accent (the seal). Light theme only (decision 15 dic).
+ */
+:root {
+  --paper: #faf9f6;
+  --card: #ffffff;
+  --ink: #1a1a18;
+  --ink-soft: #22252b;
+  --text-2: #5f5c56;
+  --text-3: #6b6862;
+  --on-ink-muted: #c9c6bf;
+  --line: #e7e4de;
+  --line-soft: #efece7;
+  --line-strong: #dad6cf;
+  --sand: #f1efea;
+  --track: #eae7e1;
+  --vermilion: #b3412a;
+  --vermilion-dark: #8e3220;
+  --vermilion-deep: #6e2718;
+  --vermilion-soft: #f6e9e4;
+  --vermilion-highlight: #f6e1d9;
+  --vermilion-border: #e8c9bf;
+  --vermilion-on-ink: #e3a08f;
+  --indigo: #2e4670;
+  --indigo-soft: #e8ecf3;
+  --indigo-border: #c9d2e2;
+  --indigo-dash: #7f92b4;
+  --rule: #eef0f4;
+  --margin: #f2d9d2;
+  --grey: #a9a59d;
+  --scrim: rgba(26, 26, 24, 0.32);
+  --grid: #eed9d0;
+  --grid-paper: #fbf7f2;
+
+  --sans: 'Noto Sans JP', system-ui, sans-serif;
+  --serif: 'Noto Serif JP', serif;
+
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 14px;
+  --r-xl: 18px;
+  --r-xxl: 22px;
+  --touch: 44px;
+  --topbar: 60px;
+  --tabbar: 64px;
+}

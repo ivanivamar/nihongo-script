@@ -1,0 +1,216 @@
+/* Desktop: top bar over a full-width page. */
+.desktop {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  min-height: var(--topbar);
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+.wordmark {
+  font-size: 18px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.wordmark span {
+  color: var(--vermilion);
+}
+.topbar-search {
+  flex: 1;
+  max-width: 480px;
+  min-width: 200px;
+  height: 38px;
+  border-radius: 19px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  color: var(--text-3);
+}
+.topbar-search input {
+  flex: 1;
+  border: 0;
+  outline: none;
+  background: none;
+  font-size: 13px;
+  color: var(--ink);
+}
+.topbar-nav {
+  display: flex;
+  gap: 4px;
+}
+.topbar-nav a {
+  padding: 8px 12px;
+  font-size: 14px;
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  border-radius: 8px;
+}
+.topbar-nav a:hover {
+  color: var(--ink);
+}
+.topbar-nav a[aria-current='page'] {
+  color: var(--ink);
+  font-weight: 400;
+}
+.topbar-nav small {
+  font-size: 11px;
+  color: var(--text-3);
+}
+.topbar-nav small.alert {
+  color: var(--vermilion-dark);
+}
+.topbar-sync {
+  margin-left: auto;
+}
+.sync-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.desktop > .page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Phone: page plus bottom tabs. */
+.phone {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+}
+.phone > .page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.phone:not(.with-tabs) > .page {
+  /* Android app: keep content above the gesture / navigation bar */
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.phone .class-mode {
+  height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+.phone.with-tabs > .page {
+  padding-bottom: calc(var(--tabbar) + 8px + env(safe-area-inset-bottom));
+}
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  height: calc(72px + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+  display: flex;
+}
+.tabbar a {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+.tabbar a[aria-current='page'] {
+  color: var(--ink);
+  font-weight: 400;
+}
+.tabbar i {
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+}
+.tabbar a[aria-current='page'] i {
+  background: var(--vermilion);
+}
+
+/* Sync bits */
+.sync-error {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--vermilion-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sync-error p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--vermilion-deep);
+}
+.sync-error code {
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--vermilion-dark);
+  user-select: text;
+}
+.offline-banner {
+  margin: 8px 24px 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--sand);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.conflict {
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--vermilion-border);
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.conflict strong {
+  font-weight: 400;
+}
+.conflict p {
+  font-size: 13px;
+}
+.conflict-versions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.conflict-versions > div {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+@media print {
+  [data-print-hide] {
+    display: none !important;
+  }
+}

@@ -1,0 +1,131 @@
+.bulk {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 13px;
+}
+.bulk .tb {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 17px;
+  background: rgba(250, 249, 246, 0.12);
+  color: var(--paper);
+  font-size: 13px;
+}
+.bulk .tb:hover:not(:disabled) {
+  background: rgba(250, 249, 246, 0.2);
+}
+.bulk .tb:disabled {
+  opacity: 0.4;
+}
+.bulk .tb.danger {
+  background: var(--vermilion);
+}
+.bulk input {
+  height: 34px;
+  min-width: 140px;
+  border-radius: 17px;
+  padding: 0 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  border: 0;
+  outline: none;
+}
+.table-scroll {
+  overflow-x: auto;
+}
+.sheet {
+  width: 100%;
+  min-width: 1060px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.sheet th {
+  text-align: left;
+  font-weight: 300;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--text-3);
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet th.sel,
+.sheet td.sel {
+  width: 44px;
+  text-align: center;
+  padding: 0;
+}
+.sheet td.sel button,
+.sheet th.sel button {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.sheet td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: middle;
+  font-size: 14px;
+}
+.sheet tr.on td {
+  background: var(--card);
+}
+.sheet tbody tr:hover td {
+  background: var(--card);
+}
+.sheet td.cell {
+  padding: 0;
+}
+.sheet td.cell button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 12px 8px;
+  color: var(--text-2);
+}
+.sheet td.cell.big button {
+  font-size: 18px;
+  color: var(--ink);
+}
+.sheet td.cell button:hover {
+  background: var(--paper);
+  border-radius: 6px;
+}
+.sheet td.edit {
+  padding: 4px 6px;
+}
+.sheet td.edit input {
+  width: 100%;
+  height: 34px;
+  border-radius: 8px;
+  border: 1.5px solid var(--ink);
+  background: var(--card);
+  padding: 0 8px;
+  font-size: 14px;
+  outline: none;
+}
+.sheet td.edit input.big {
+  font-size: 17px;
+}
+.tag {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  background: var(--indigo-soft);
+  color: var(--indigo);
+  font-size: 11px;
+}
+.tag:hover {
+  text-decoration: line-through;
+}
+.icon.flip {
+  transform: rotate(180deg);
+}

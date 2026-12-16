@@ -1,0 +1,109 @@
+.workspace {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 240px minmax(420px, 1fr) minmax(380px, 460px);
+  min-height: 0;
+}
+.workspace > * {
+  min-height: calc(100vh - var(--topbar));
+  max-height: calc(100vh - var(--topbar));
+  overflow-y: auto;
+}
+.ws-nav {
+  border-right: 1px solid var(--line);
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.ws-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ws-group .eyebrow {
+  padding: 0 10px 6px;
+}
+.ws-notebook {
+  padding: 8px 10px;
+  font-weight: 400;
+}
+.ws-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-size: 13px;
+  color: var(--text-2);
+  text-align: left;
+}
+.ws-item:hover {
+  color: var(--ink);
+}
+.ws-item.indent {
+  padding-left: 22px;
+}
+.ws-item.on {
+  background: var(--card);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.ws-item .alert {
+  color: var(--vermilion-dark);
+}
+.ws-list {
+  border-right: 1px solid var(--line);
+  padding: 24px 28px;
+}
+.ws-list-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.ws-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.ws-table th {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  font-weight: 300;
+  text-align: left;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.ws-table td {
+  padding: 8px;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: middle;
+}
+.ws-table tr {
+  cursor: pointer;
+  box-shadow: inset 2px 0 0 transparent;
+}
+.ws-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.6);
+}
+.ws-table tr.on {
+  background: var(--card);
+  box-shadow: inset 2px 0 0 var(--ink);
+}
+.ws-detail {
+  padding: 28px 32px;
+}
+@media (max-width: 1180px) {
+  .workspace {
+    grid-template-columns: 220px 1fr;
+  }
+  .ws-detail {
+    display: none;
+  }
+}

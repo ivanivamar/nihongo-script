@@ -1,0 +1,215 @@
+/* Class review on a computer: notebook on the left, the selected line on the right. */
+.class-review {
+  height: calc(100dvh - var(--topbar));
+  display: flex;
+  flex-direction: column;
+}
+.cr-head {
+  padding: 20px 32px 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.cr-head a.pg-crumb {
+  color: var(--text-3);
+  text-decoration: none;
+}
+.cr-tabs {
+  padding: 16px 32px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.cr-tabs button {
+  padding: 8px 14px;
+  margin-bottom: -1px;
+  border-bottom: 1.5px solid transparent;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.cr-tabs button.on {
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 400;
+}
+.cr-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.cr-notebook {
+  flex: 1;
+  overflow-y: auto;
+  padding: 28px 32px 40px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+.notebook {
+  width: 100%;
+  max-width: 860px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0 32px 24px 72px;
+  background-image: linear-gradient(var(--margin), var(--margin));
+  background-size: 1px 100%;
+  background-position: 52px 0;
+  background-repeat: no-repeat;
+}
+.nb-sec {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--rule);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--text-3);
+}
+section + section .nb-sec {
+  margin-top: 8px;
+}
+.nb-line {
+  position: relative;
+  display: block;
+  width: calc(100% + 24px);
+  min-height: 44px;
+  margin: 0 -12px;
+  padding: 8px 12px 6px;
+  text-align: left;
+  font-size: 20px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+  border-bottom: 1px solid var(--rule);
+}
+.nb-line.big {
+  font-size: 24px;
+}
+.nb-line:hover {
+  background: var(--paper);
+}
+.nb-line.sel {
+  border-radius: 8px;
+  border-bottom-color: transparent;
+  background: rgba(46, 70, 112, 0.07);
+  outline: 1.5px solid var(--indigo);
+  outline-offset: -1px;
+}
+.nb-line .learned {
+  border-bottom: 1.5px dashed var(--indigo-dash);
+}
+.nb-line .looked {
+  background: var(--vermilion-highlight);
+  border-radius: 3px;
+}
+.nb-dot {
+  position: absolute;
+  left: -22px;
+  top: 19px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--vermilion);
+}
+.nb-doubt {
+  position: absolute;
+  left: -46px;
+  top: 14px;
+}
+.cr-panel {
+  flex: 0 1 480px;
+  min-width: 380px;
+  max-width: 560px;
+  overflow-y: auto;
+  border-left: 1px solid var(--line);
+  background: var(--card);
+  padding: 28px 32px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.cr-line {
+  font-size: 28px;
+  line-height: 2.1;
+  word-break: break-all;
+  line-break: strict;
+}
+.cr-line .looked {
+  background: var(--vermilion-highlight);
+  border-radius: 3px;
+}
+.cr-tr {
+  min-height: 44px;
+  border-radius: 10px;
+  background: var(--paper);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cr-tr.hidden {
+  border: 1px dashed var(--line-strong);
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.word-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.word-row:last-child {
+  border-bottom: 0;
+}
+.word-row .w {
+  width: 96px;
+  flex: none;
+}
+.gram-chip {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.gram-chip .s {
+  font-size: 11px;
+  color: var(--text-3);
+}
+.gram-chip.doubt {
+  border: 0;
+  background: var(--vermilion-soft);
+  color: var(--vermilion-dark);
+}
+.gram-chip.doubt .s {
+  color: var(--vermilion-dark);
+}
+.reading-card-opt {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--paper);
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  text-align: left;
+}
+.reading-card-opt .box {
+  margin-top: 1px;
+}
+.cr-stats {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}

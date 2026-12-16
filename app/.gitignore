@@ -1,0 +1,7 @@
+node_modules
+dist
+*.local
+.DS_Store
+
+# dictionary sources downloaded by npm run data
+.cache/

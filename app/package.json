@@ -1,0 +1,38 @@
+{
+  "name": "nihongo-script",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "android": "npm run build && npx cap sync android && npx cap open android",
+    "data": "node scripts/data/build-kanji.mjs && node scripts/data/build-words.mjs",
+    "data:kanji": "node scripts/data/build-kanji.mjs",
+    "data:words": "node scripts/data/build-words.mjs"
+  },
+  "dependencies": {
+    "@capacitor/core": "^8.7.1",
+    "@fontsource/noto-sans-jp": "^5.3.2",
+    "@fontsource/noto-serif-jp": "^5.3.2",
+    "firebase": "^13.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ts-fsrs": "^5.4.2",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/cli": "^8.7.1",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "kanjidic2-json": "^0.1.0",
+    "oxlint": "^1.98.0",
+    "typescript": "~6.0.2",
+    "vite": "^8.4.4"
+  }
+}

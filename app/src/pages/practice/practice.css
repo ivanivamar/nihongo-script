@@ -1,0 +1,231 @@
+.modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 10px;
+}
+.mode {
+  padding: 16px 18px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.mode:hover {
+  border-color: var(--line-strong);
+}
+.mode.dark {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.mode-glyph {
+  font-size: 34px;
+  width: 44px;
+  text-align: center;
+}
+.mode strong {
+  font-weight: 400;
+  font-size: 16px;
+}
+.mode small {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+.mode.dark small {
+  color: var(--on-ink-muted);
+}
+.mode-count {
+  font-size: 24px;
+  font-weight: 200;
+}
+.quick {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--sand);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+/* Writing and reading drills */
+.drill {
+  min-height: calc(100dvh - var(--topbar));
+}
+.drill-top {
+  min-height: 64px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.drill-top h1:not(.title) {
+  font-size: 15px;
+  font-weight: 400;
+}
+.drill-top > .muted {
+  margin-left: auto;
+  padding-right: 8px;
+  font-size: 13px;
+}
+.drill-progress {
+  margin: 0 24px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--track);
+}
+.drill-progress > div {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.drill-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 20px 24px;
+}
+.drill-prompt {
+  width: 100%;
+  max-width: 440px;
+}
+.write-square {
+  width: 100%;
+  max-width: 440px;
+  aspect-ratio: 1;
+  border-radius: 22px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  display: flex;
+}
+.drawpad.fill {
+  flex: 1;
+}
+.square-guide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.square-guide > svg:first-child {
+  position: absolute;
+  inset: 0;
+}
+.square-guide line {
+  stroke: var(--line-soft);
+  stroke-dasharray: 6 6;
+}
+.check-msg {
+  width: 100%;
+  max-width: 440px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--vermilion-soft);
+  color: var(--vermilion-deep);
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.check-msg.ok {
+  background: var(--indigo-soft);
+  color: var(--indigo);
+}
+.check-msg .n {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--vermilion);
+  color: var(--card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+}
+.drill-actions {
+  width: 100%;
+  max-width: 440px;
+  margin-top: auto;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.drill-actions .btn {
+  height: 52px;
+  padding: 0 10px;
+}
+.read-card {
+  flex: 1;
+  width: 100%;
+  max-width: 760px;
+  border-radius: 24px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.read-text {
+  font-size: 24px;
+  line-height: 2;
+  word-break: break-all;
+  line-break: strict;
+}
+.hw {
+  cursor: pointer;
+  border-radius: 3px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.hw:hover {
+  background: var(--sand);
+}
+.hw.on {
+  background: var(--vermilion-highlight);
+}
+.read-pop {
+  align-self: flex-start;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.grade:disabled {
+  opacity: 0.4;
+}
+@media (min-width: 768px) {
+  .drill-top {
+    padding: 24px 32px 8px;
+  }
+  .drill-progress {
+    margin: 0 32px;
+  }
+  .drill-body {
+    padding: 24px 32px 40px;
+    gap: 20px;
+  }
+  .read-card {
+    flex: none;
+    min-height: 360px;
+    padding: 40px;
+  }
+  .read-text {
+    font-size: 34px;
+  }
+}

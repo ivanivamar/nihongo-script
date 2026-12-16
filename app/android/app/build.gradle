@@ -1,0 +1,82 @@
+apply plugin: 'com.android.application'
+
+// Signing: every build (debug and release) is signed with the one release key, so the SHA-1
+// registered in Firebase always matches (Google sign-in checks it) and updates install in place.
+// CI: environment variables from the GitHub secrets (.github/workflows/android.yml).
+// Locally: signing/android-signing.properties at the repository root (ignored by git).
+def signingProps = new Properties()
+def signingFile = rootProject.file('../../signing/android-signing.properties')
+if (signingFile.exists()) signingFile.withInputStream { signingProps.load(it) }
+def signingValue = { String key, String env -> System.getenv(env) ?: signingProps.getProperty(key) }
+// storeFile in the properties file is relative to that file's folder; the CI variable is an absolute path
+def keystoreFile = System.getenv('ANDROID_KEYSTORE_PATH') ? new File(System.getenv('ANDROID_KEYSTORE_PATH'))
+    : signingProps.getProperty('storeFile') ? new File(signingFile.parentFile, signingProps.getProperty('storeFile')) : null
+def hasKey = keystoreFile != null && keystoreFile.exists()
+
+android {
+    namespace = "app.nihongoscript"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "app.nihongoscript"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        // CI passes -PversionCode=<run number>; local builds are 1
+        versionCode((project.findProperty('versionCode') ?: '1') as int)
+        versionName "1.0.${project.findProperty('versionCode') ?: '0'}"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        nihongo {
+            if (hasKey) {
+                storeFile keystoreFile
+                storePassword signingValue('storePassword', 'ANDROID_KEYSTORE_PASSWORD')
+                keyAlias signingValue('keyAlias', 'ANDROID_KEY_ALIAS')
+                keyPassword signingValue('keyPassword', 'ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            if (hasKey) signingConfig signingConfigs.nihongo
+        }
+        release {
+            if (hasKey) signingConfig signingConfigs.nihongo
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    // Google sign-in (Credential Manager → Google ID token → Firebase Auth) — see NihongoAuthPlugin
+    implementation "androidx.credentials:credentials:1.5.0"
+    implementation "androidx.credentials:credentials-play-services-auth:1.5.0"
+    implementation "com.google.android.libraries.identity.googleid:googleid:1.1.1"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.warn("google-services.json not found: Google sign-in won't work in this build (CI writes it from the GOOGLE_SERVICES_JSON secret)")
+}

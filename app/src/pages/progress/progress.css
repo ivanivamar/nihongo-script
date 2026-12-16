@@ -1,0 +1,125 @@
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.stat-tile {
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.stat-tile .v {
+  font-size: 36px;
+  font-weight: 200;
+}
+.progress-cols {
+  display: grid;
+  gap: 24px;
+}
+.ppanel {
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ppanel h2 {
+  font-size: 15px;
+  font-weight: 400;
+}
+.pbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.pbar .l {
+  width: 92px;
+  flex: none;
+}
+.pbar .n {
+  width: 72px;
+  flex: none;
+  text-align: right;
+}
+.pbar .track {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--track);
+  overflow: hidden;
+}
+.pbar .track > div {
+  height: 8px;
+  background: var(--indigo);
+}
+.chart {
+  display: flex;
+  gap: 8px;
+  height: 160px;
+}
+.chart .axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-bottom: 2px;
+  font-size: 10px;
+  color: var(--text-3);
+  width: 28px;
+}
+.chart .bars {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  border-bottom: 1px solid var(--line);
+}
+.chart .bars > div {
+  flex: 1;
+  border-radius: 3px 3px 0 0;
+  background: var(--indigo-border);
+}
+.chart .bars > div:hover {
+  background: var(--indigo);
+}
+.chart .bars > div.none {
+  background: var(--line-soft);
+}
+.chart .bars > div.today {
+  background: var(--ink);
+}
+.chart-dates {
+  display: flex;
+  justify-content: space-between;
+  padding-left: 36px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+.day-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.day-table td {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.day-table td:last-child {
+  text-align: right;
+}
+@media (min-width: 768px) {
+  .stat-tiles {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  }
+  .progress-cols {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}

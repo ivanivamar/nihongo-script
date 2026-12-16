@@ -1,0 +1,119 @@
+.loading {
+  margin: auto;
+  color: var(--text-3);
+  font-size: 13px;
+}
+.capture-home {
+  padding-bottom: 24px;
+}
+.ch-head {
+  padding: 28px 24px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.ch-due {
+  margin: 8px 24px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ch-due-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--vermilion);
+  font-weight: 400;
+}
+.ch-actions {
+  margin: 16px 24px 0;
+  display: flex;
+  gap: 12px;
+}
+.big-action {
+  flex: 1;
+  height: 168px;
+  border-radius: 18px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.big-action strong {
+  font-weight: 400;
+  font-size: 17px;
+}
+.big-action small {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.big-action.dark {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.big-action.dark small {
+  color: var(--on-ink-muted);
+}
+.big-action:active {
+  opacity: 0.85;
+}
+.ch-class {
+  margin: 12px 24px 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ch-class strong {
+  font-weight: 400;
+  font-size: 13px;
+}
+.ch-class-time {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--on-ink-muted);
+}
+.ch-class-section {
+  font-size: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ch-class-sub {
+  font-size: 12px;
+  color: var(--on-ink-muted);
+}
+.btn.on-ink {
+  color: var(--on-ink-muted);
+}
+.btn.ch-class-back {
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 400;
+}
+.ch-recent {
+  margin: 24px 24px 0;
+}
+.ch-recent-title {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.first-launch {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 28px 24px;
+}
