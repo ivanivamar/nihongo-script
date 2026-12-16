@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
+import { DeleteClassDialog } from '@/components/DeleteClassDialog';
 import { EntryRow } from '@/components/EntryRow';
 import { Icon } from '@/components/Icon';
 import { Button, Chip, EmptyState, PageHeader, TYPE_LABEL } from '@/components/ui';
@@ -80,6 +81,8 @@ export function LessonPage({ id, unsureOnly }: { id: string; unsureOnly: boolean
   }, [phone, id, unsureOnly]);
   const { lesson, entries } = useStore(useShallow((s) => ({ lesson: s.lessons.find((l) => l.id === id), entries: s.entries })));
   const [onlyUnsure, setOnlyUnsure] = useState(unsureOnly);
+  const lessonClass = useStore((s) => s.classes.filter((c) => c.lessonId === id && c.endedAt).at(-1));
+  const [deleting, setDeleting] = useState(false);
   const list = useMemo(() => entriesOfLesson({ entries }, id).filter((e) => !onlyUnsure || e.unsure), [entries, id, onlyUnsure]);
   const back = () => goBack('/lecciones');
 
@@ -118,7 +121,9 @@ export function LessonPage({ id, unsureOnly }: { id: string; unsureOnly: boolean
             ))}
           </div>
         )}
+        {lessonClass && <Button label="Eliminar la clase de este día" icon="trash" variant="danger" size="sm" style={{ alignSelf: 'flex-start' }} onClick={() => setDeleting(true)} />}
       </div>
+      {deleting && lessonClass && <DeleteClassDialog classId={lessonClass.id} onCancel={() => setDeleting(false)} onDeleted={() => goBack('/lecciones')} />}
     </div>
   );
 }

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
+import { DeleteClassDialog } from '@/components/DeleteClassDialog';
 import { ExplainSheet } from '@/components/ExplainSheet';
 import { Furigana } from '@/components/Furigana';
 import { Icon } from '@/components/Icon';
-import { Button, Toggle } from '@/components/ui';
+import { Button, IconButton, Toggle } from '@/components/ui';
 import { findWord, plain, useDictionary } from '@/data/dictionary';
 import { sectionMeta, useStore } from '@/data/store';
 import type { ClassLine, ClassSection, ClassSession, Entry } from '@/data/types';
@@ -67,6 +68,7 @@ function ClassReview({ cls }: { cls: ClassSession }) {
   const [showTr, setShowTr] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [explain, setExplain] = useState<{ text: string; context: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
 
   const select = (id: string) => {
@@ -128,6 +130,7 @@ function ClassReview({ cls }: { cls: ClassSession }) {
           </label>
           <Button label="Hoja de estudio" size="sm" onClick={() => navigate(`/hoja/${cls.lessonId}`)} />
           <Button label="Leer las frases sin ayuda" variant="primary" size="sm" disabled={!sentenceIds.length} onClick={() => navigate('/leer', { ids: sentenceIds.join(',') })} />
+          <IconButton icon="trash" label="Eliminar la clase" color="var(--text-2)" size={36} bordered onClick={() => setDeleting(true)} />
         </div>
       </div>
 
@@ -214,6 +217,7 @@ function ClassReview({ cls }: { cls: ClassSession }) {
         )}
       </div>
       {explain && <ExplainSheet text={explain.text} context={explain.context} onClose={() => setExplain(null)} />}
+      {deleting && <DeleteClassDialog classId={cls.id} onCancel={() => setDeleting(false)} onDeleted={() => replace('/')} />}
     </div>
   );
 }

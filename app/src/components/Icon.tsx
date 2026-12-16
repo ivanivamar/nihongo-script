@@ -27,7 +27,8 @@ export type IconName =
   | 'print'
   | 'inbox'
   | 'offline'
-  | 'sync';
+  | 'sync'
+  | 'trash';
 
 type Props = { name: IconName; size?: number; color?: string; strokeWidth?: number; className?: string };
 
@@ -125,6 +126,8 @@ export function Icon({ name, size = 20, color = 'currentColor', strokeWidth = 1.
         return <path d="M4 13l2-8h12l2 8M4 13v6h16v-6M4 13h5l1 2h4l1-2h5" {...p} />;
       case 'offline':
         return <path d="M3 3l18 18M8.5 16.5a5 5 0 017 0M5 13a10 10 0 015.2-2.8M19 13a10 10 0 00-2.3-1.6M2 9.5a15 15 0 014.5-2.8M22 9.5A15 15 0 0011 5.1M12 20h.01" {...p} />;
+      case 'trash':
+        return <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" {...p} />;
       case 'sync':
         return <path d="M20 11a8 8 0 00-14.6-4.5M4 4v4h4M4 13a8 8 0 0014.6 4.5M20 20v-4h-4" {...p} />;
     }

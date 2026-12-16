@@ -6,6 +6,7 @@ import { ExplainSheet } from '@/components/ExplainSheet';
 import { Furigana } from '@/components/Furigana';
 import { Icon } from '@/components/Icon';
 import { DrawPad, InkThumb } from '@/components/Ink';
+import { DeleteClassDialog } from '@/components/DeleteClassDialog';
 import { SectionDialog } from '@/components/SectionDialog';
 import { Button, IconButton } from '@/components/ui';
 import { findByReading, findWord, plain } from '@/data/dictionary';
@@ -96,6 +97,7 @@ export function ClassMode() {
   const [selected, setSelected] = useState<string[]>([]);
   const [explain, setExplain] = useState<{ text: string; context: string } | null>(null);
   const [nextOpen, setNextOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [undoStack, setUndoStack] = useState<{ line: ClassLine; sectionId: string }[]>([]);
   const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -211,6 +213,7 @@ export function ClassMode() {
           </span>
         </div>
         <Button label="Terminar" variant="primary" size="xs" onClick={() => navigate('/clase/fin')} />
+        <IconButton icon="trash" label="Eliminar la clase" color="var(--text-2)" onClick={() => setDeleting(true)} />
         <IconButton icon="close" label="Salir sin terminar" onClick={() => replace('/')} />
       </header>
 
@@ -301,7 +304,7 @@ export function ClassMode() {
           word={popover.word}
           onClose={() => setPopover(null)}
           onSave={() => {
-            actions.addEntry({ type: 'word', text: findWord(popover.word)?.text ?? popover.word, lookedUp: true, examples: [{ jp: popover.context, source: 'class' }] });
+            actions.addEntry({ type: 'word', text: findWord(popover.word)?.text ?? popover.word, lookedUp: true, lessonId: cls.lessonId, sectionId: current?.id, examples: [{ jp: popover.context, source: 'class' }] });
             setPopover(null);
           }}
           onExplain={() => {
@@ -445,6 +448,7 @@ export function ClassMode() {
           }}
         />
       )}
+      {deleting && <DeleteClassDialog classId={cls.id} onCancel={() => setDeleting(false)} onDeleted={() => replace('/')} />}
       {explain && <ExplainSheet text={explain.text} context={explain.context} onClose={() => setExplain(null)} />}
       {!hints.seen.intro && <ClassIntro onStart={() => hints.done('intro')} />}
     </div>

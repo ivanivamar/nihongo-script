@@ -75,9 +75,14 @@ public class NihongoAuthPlugin extends Plugin {
 
                 @Override
                 public void onError(@NonNull GetCredentialException e) {
-                    if (e instanceof GetCredentialCancellationException) call.reject("Inicio de sesión cancelado.", "cancelled");
-                    else if (e instanceof NoCredentialException) call.reject("No hay ninguna cuenta de Google en este móvil.", "no_account");
-                    else call.reject(describe(e), "failed", e);
+                    String detail = e.getClass().getSimpleName() + ": " + (e.getMessage() != null ? e.getMessage() : "");
+                    // "[16] Account reauth failed" also arrives as a cancellation: Google rejected this build
+                    // (the SHA-1 of its signing key isn't registered for app.nihongoscript in Firebase).
+                    if (detail.contains("[16]") || detail.toLowerCase().contains("reauth")) call.reject(
+                        "Google no reconoce esta compilación: falta la huella SHA-1 de la clave de firma en Firebase (" + detail + ")", "not_registered", e);
+                    else if (e instanceof GetCredentialCancellationException) call.reject("Has cerrado la ventana de Google antes de terminar. (" + detail + ")", "cancelled", e);
+                    else if (e instanceof NoCredentialException) call.reject("No hay ninguna cuenta de Google en este móvil. (" + detail + ")", "no_account", e);
+                    else call.reject(describe(e) + " (" + detail + ")", "failed", e);
                 }
             });
     }

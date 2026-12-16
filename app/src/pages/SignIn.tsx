@@ -15,7 +15,8 @@ export function SignIn() {
       await signIn();
     } catch (e) {
       const msg = String((e as Error)?.message ?? e);
-      setError(/popup-closed|cancel/i.test(msg) ? 'Has cerrado la ventana de Google antes de terminar.' : msg.replace(/^Firebase: /, ''));
+      // Web: the popup closed early. Android: the native plugin already explains what went wrong.
+      setError(/auth\/popup-closed-by-user|auth\/cancelled-popup-request/.test(msg) ? 'Has cerrado la ventana de Google antes de terminar.' : msg.replace(/^Firebase: /, ''));
     } finally {
       setBusy(false);
     }

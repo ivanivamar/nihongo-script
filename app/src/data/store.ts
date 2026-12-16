@@ -82,6 +82,8 @@ type State = {
   /** Ends the class and turns its content into study entries. */
   finishClass: (opts: { readingCards: boolean; extraGrammar?: string[] }) => void;
   leaveClass: () => void;
+  /** Deletes a class (finished or not), every entry and card it created, and its lesson if that ends up empty. */
+  deleteClass: (classId: string) => void;
 
   setSettings: (p: Partial<Settings>) => void;
   /** Fills entries saved before the dictionary was loaded (or while it lacked them). */
@@ -473,6 +475,27 @@ export const useStore = create<State>()(
       },
 
       leaveClass: () => set({}),
+
+      deleteClass: (classId) =>
+        set((s) => {
+          const cls = s.classes.find((c) => c.id === classId);
+          if (!cls) return {};
+          const sectionIds = new Set(cls.sections.map((x) => x.id));
+          const gone = new Set(s.entries.filter((e) => e.sectionId && sectionIds.has(e.sectionId)).map((e) => e.id));
+          const cards = { ...s.cards };
+          gone.forEach((id) => delete cards[id]);
+          const entries = s.entries.filter((e) => !gone.has(e.id));
+          const classes = s.classes.filter((c) => c.id !== classId);
+          // The lesson the class created goes too when nothing else is left in it.
+          const lessonEmpty = !entries.some((e) => e.lessonId === cls.lessonId) && !classes.some((c) => c.lessonId === cls.lessonId);
+          return {
+            entries,
+            cards,
+            classes,
+            lessons: lessonEmpty ? s.lessons.filter((l) => l.id !== cls.lessonId) : s.lessons,
+            activeClassId: s.activeClassId === classId ? undefined : s.activeClassId,
+          };
+        }),
 
       setSettings: (p) => set((s) => ({ settings: { ...s.settings, ...p } })),
 
