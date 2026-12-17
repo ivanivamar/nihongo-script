@@ -71,6 +71,8 @@ type State = {
   addLine: (line: Partial<ClassLine>) => string;
   updateLine: (lineId: string, patch: Partial<ClassLine>) => void;
   removeLine: (lineId: string) => void;
+  /** Put a deleted line back where it was (undo). */
+  restoreLine: (sectionId: string, index: number, line: ClassLine) => void;
   markLookup: (lineId: string, word: string) => void;
   /** Edit a line of any class, finished or not (web class review). */
   updateClassLine: (classId: string, lineId: string, patch: Partial<ClassLine>) => void;
@@ -333,6 +335,16 @@ export const useStore = create<State>()(
           updateActive(s, (c) => ({
             ...c,
             sections: c.sections.map((sec) => ({ ...sec, lines: sec.lines.filter((l) => l.id !== lineId) })),
+          })),
+        ),
+
+      restoreLine: (sectionId, index, line) =>
+        set((s) =>
+          updateActive(s, (c) => ({
+            ...c,
+            sections: c.sections.map((sec) =>
+              sec.id === sectionId ? { ...sec, lines: [...sec.lines.slice(0, index), line, ...sec.lines.slice(index)] } : sec,
+            ),
           })),
         ),
 

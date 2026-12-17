@@ -1,30 +1,25 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
 import { LookupHint, NextHint, ClassIntro, useClassHints } from '@/components/ClassHints';
 import { ExplainSheet } from '@/components/ExplainSheet';
 import { Furigana } from '@/components/Furigana';
 import { Icon } from '@/components/Icon';
-import { DrawPad, InkThumb } from '@/components/Ink';
+import { Menu } from '@/components/Menu';
 import { DeleteClassDialog } from '@/components/DeleteClassDialog';
 import { SectionDialog } from '@/components/SectionDialog';
 import { Button, IconButton } from '@/components/ui';
-import { findByReading, findWord, plain } from '@/data/dictionary';
+import { findWord, plain } from '@/data/dictionary';
 import { activeClass, NEXT_SUGGESTION, sectionMeta, useStore } from '@/data/store';
-import type { ClassLine, ClassSection, SectionKind, Stroke } from '@/data/types';
+import type { ClassLine, ClassSection, SectionKind } from '@/data/types';
 import { shortDate, time, weekday } from '@/lib/format';
 import { toMarkup } from '@/lib/furigana';
-import { loadTemplates } from '@/lib/recognize';
-import { LOW_CONFIDENCE, recognizer } from '@/lib/recognizer';
+import { kanaToKanji } from '@/lib/kanaToKanji';
 import { tokenIn, tokenize } from '@/lib/tokenize';
 import { useOffline } from '@/lib/viewport';
 import { goBack, navigate, replace } from '@/router';
 import './class.css';
 
-type Tool = 'pen' | 'marker' | 'eraser' | 'lasso';
-/** After this pause the word being written converts. */
-const IDLE_MS = 1200;
-const LONG_MS = 350;
 const isSentenceKind = (k: SectionKind) => k === 'handout' || k === 'reading';
 
 /** "Empezar la clase de hoy": the first section. Suggests what the last class started with. */
@@ -65,156 +60,143 @@ export function StartClass() {
   );
 }
 
+type Undo = { kind: 'deleted'; line: ClassLine; sectionId: string; index: number } | { kind: 'converted'; lineId: string; original: string };
+const JAPANESE = /[\u3040-\u30ff\u3400-\u9fff]/;
+
 /**
- * Class mode: a section-by-section smart notepad. You draw with a finger, pen or mouse;
- * the page shows typed text only. Readings are hidden; press and hold a word (right-click
- * on a computer) to look it up — looked-up words get a mark and go to review.
+ * Class mode: a section-by-section notepad you type into (Gboard's handwriting keyboard works too).
+ * - Write: the empty line at the end of the current section; Enter adds it and keeps you there.
+ * - Edit: tap any line; Enter saves, clearing it deletes it (with Deshacer).
+ * - Look up: select (highlight) a word; its reading and meaning show at the bottom and it goes to review.
  */
 export function ClassMode() {
-  const { cls, entries, hideReadings, lessons } = useStore(useShallow((s) => ({ cls: activeClass(s), entries: s.entries, hideReadings: s.settings.hideReadingsInClass, lessons: s.lessons })));
+  const { cls, entries, hideReadings, toKanji, lessons } = useStore(
+    useShallow((s) => ({ cls: activeClass(s), entries: s.entries, hideReadings: s.settings.hideReadingsInClass, toKanji: s.settings.kanaToKanji !== false, lessons: s.lessons })),
+  );
   const actions = useStore(
     useShallow((s) => ({
       addLine: s.addLine,
       updateLine: s.updateLine,
       removeLine: s.removeLine,
+      restoreLine: s.restoreLine,
       markLookup: s.markLookup,
       selectSection: s.selectSection,
       addEntry: s.addEntry,
-      addHeard: s.addHeard,
       addSection: s.addSection,
+      setSettings: s.setSettings,
     })),
   );
   const offline = useOffline();
   const hints = useClassHints();
-  const [tool, setTool] = useState<Tool>('pen');
-  const [recognizing, setRecognizing] = useState(false);
-  const [ink, setInk] = useState<Stroke[]>([]);
-  const [typing, setTyping] = useState(false);
-  const [typed, setTyped] = useState('');
-  const [heardMode, setHeardMode] = useState(false);
-  const [popover, setPopover] = useState<{ word: string; context: string } | null>(null);
-  const [inkLine, setInkLine] = useState<ClassLine | null>(null);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [draft, setDraft] = useState('');
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const [popover, setPopover] = useState<{ word: string; lineId: string; context: string } | null>(null);
   const [explain, setExplain] = useState<{ text: string; context: string } | null>(null);
   const [nextOpen, setNextOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [undoStack, setUndoStack] = useState<{ line: ClassLine; sectionId: string }[]>([]);
-  const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [undo, setUndo] = useState<Undo | null>(null);
   const page = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
 
   const learnedToday = useMemo(() => entries.filter((e) => cls && e.lessonId === cls.lessonId && (e.type === 'word' || e.type === 'kanji')).map((e) => plain(e.text)), [entries, cls]);
   const ownWords = useMemo(() => entries.filter((e) => e.type === 'word' || e.type === 'grammar').map((e) => e.text), [entries]);
+  const ownPlain = useMemo(() => entries.filter((e) => e.type === 'word' || e.type === 'kanji').map((e) => plain(e.text)), [entries]);
 
-  useEffect(() => () => void (idle.current && clearTimeout(idle.current)), []);
-  useEffect(() => {
-    void loadTemplates(); // warm up the recognizer while the class starts
-  }, []);
   useEffect(() => {
     if (!cls) replace('/');
   }, [cls]);
 
+  // Highlighting a word looks it up (long-press on the phone, drag or double-click with a mouse).
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onSelect = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed) return;
+        const text = sel.toString().replace(/\s+/g, '').trim();
+        const el = (sel.anchorNode instanceof Element ? sel.anchorNode : sel.anchorNode?.parentElement)?.closest<HTMLElement>('[data-line]');
+        if (!el || !text || text.length > 40 || !JAPANESE.test(text)) return;
+        const lineId = el.dataset.line!;
+        useStore.getState().markLookup(lineId, text);
+        setPopover({ word: text, lineId, context: el.dataset.text ?? text });
+      }, 350);
+    };
+    document.addEventListener('selectionchange', onSelect);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('selectionchange', onSelect);
+    };
+  }, []);
+
+  // "Línea borrada · Deshacer" disappears after a few seconds.
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 6000);
+    return () => clearTimeout(t);
+  }, [undo]);
+
   if (!cls) return null;
   const current = cls.sections.find((s) => s.id === cls.currentSectionId) ?? cls.sections[cls.sections.length - 1];
-  const isConversation = current?.kind === 'conversation';
   const lessonNo = lessons.find((l) => l.id === cls.lessonId)?.number;
-  const toEnd = () => setTimeout(() => page.current?.scrollTo({ top: page.current.scrollHeight, behavior: 'smooth' }), 50);
+  const focusComposer = () => setTimeout(() => composer.current?.focus(), 30);
+  const toEnd = () => setTimeout(() => composer.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 30);
 
-  /* ----- writing ----- */
-  const commitInk = async (strokes: Stroke[]) => {
-    if (idle.current) clearTimeout(idle.current);
-    if (!strokes.length) return;
-    setInk([]);
-    setRecognizing(true);
-    const cands = await recognizer()
-      .recognize(strokes, { lessonWords: learnedToday })
-      .catch(() => null);
-    setRecognizing(false);
-    if (cands && cands.length) {
-      const best = cands[0];
-      // Uncertain characters get a dashed red underline; clicking shows the alternatives.
-      const doubts = (best.chars ?? [])
-        .map((c, index) => (c.score < LOW_CONFIDENCE && c.alternatives.length ? { index, candidates: [c.text, ...c.alternatives] } : null))
-        .filter((d): d is { index: number; candidates: string[] } => !!d);
-      actions.addLine({ text: best.text, ink: strokes, doubts: doubts.length ? doubts : undefined });
-    } else actions.addLine({ text: '', ink: strokes, pendingInk: true });
-    toEnd();
-  };
-
-  const onStrokeEnd = (strokes: Stroke[]) => {
-    if (idle.current) clearTimeout(idle.current);
-    if (tool !== 'pen') return;
-    idle.current = setTimeout(() => commitInk(strokes), IDLE_MS);
-  };
-
-  const submitTyped = () => {
-    const t = typed.trim();
+  const addLine = () => {
+    const t = draft.trim();
     if (!t) return;
-    if (heardMode) actions.addHeard(t);
-    else if (inkLine) {
-      actions.updateLine(inkLine.id, { text: t, pendingInk: false });
-      setInkLine(null);
-    } else actions.addLine({ text: t });
-    setTyped('');
+    // Words typed in hiragana go in kanji (わたしはがくせいです → 私は学生です), with Deshacer.
+    const converted = toKanji ? kanaToKanji(t, ownPlain) : t;
+    const id = actions.addLine({ text: converted });
+    if (converted !== t) setUndo({ kind: 'converted', lineId: id, original: t });
+    setDraft('');
     toEnd();
   };
 
-  const undo = () => {
-    if (ink.length) return setInk(ink.slice(0, -1));
-    const last = undoStack[undoStack.length - 1];
-    if (last) {
-      // Restore a deleted line.
-      actions.selectSection(last.sectionId);
-      actions.addLine(last.line);
-      setUndoStack(undoStack.slice(0, -1));
-      return;
-    }
-    const l = current?.lines[current.lines.length - 1];
-    if (l) actions.removeLine(l.id);
+  const remove = (sec: ClassSection, line: ClassLine) => {
+    setUndo({ kind: 'deleted', line, sectionId: sec.id, index: sec.lines.findIndex((l) => l.id === line.id) });
+    actions.removeLine(line.id);
+    setEditing(null);
   };
 
-  const deleteLine = (l: ClassLine, sectionId = current!.id) => {
-    setUndoStack((u) => [...u, { line: l, sectionId }]);
-    actions.removeLine(l.id);
+  const saveEdit = (sec: ClassSection, line: ClassLine) => {
+    if (!editing || editing.id !== line.id) return;
+    const t = editing.text.trim();
+    if (!t) remove(sec, line);
+    else if (t !== line.text) actions.updateLine(line.id, { text: t, pendingInk: false, doubts: undefined, lookups: line.lookups?.filter((w) => t.includes(w)) });
+    setEditing(null);
   };
 
-  const markDoubt = () => {
-    const l = current?.lines[current.lines.length - 1];
-    if (l) actions.updateLine(l.id, { unsure: !l.unsure });
-  };
-
-  const onWord = (sec: ClassSection, line: ClassLine, word: string, long: boolean) => {
-    if (tool === 'eraser') return deleteLine(line, sec.id);
-    if (tool === 'lasso') return setSelected((s) => (s.includes(line.id) ? s.filter((x) => x !== line.id) : [...s, line.id]));
-    if (tool === 'marker') {
-      actions.updateLine(line.id, { highlights: Array.from(new Set([...(line.highlights ?? []), word])) });
-      setPopover({ word, context: line.text });
-      return;
-    }
-    if (long) {
-      actions.markLookup(line.id, word);
-      setPopover({ word, context: line.text });
-    }
-  };
-
-  const pickTool = (t: Tool) => {
-    setTool(t);
-    setTyping(false);
-    setInkLine(null);
+  const pickSection = (id: string) => {
+    actions.selectSection(id);
+    setEditing(null);
+    focusComposer();
   };
 
   return (
     <div className="class-mode">
       <header className="class-head">
-        <span className="live-dot" aria-hidden="true" />
+        <IconButton icon="close" label="Salir (la clase sigue abierta)" onClick={() => replace('/')} />
         <div className="col grow" style={{ minWidth: 0 }}>
-          <strong>Lección {lessonNo} · clase de hoy</strong>
-          <span className="faint" style={{ fontSize: 11 }}>
-            desde {time(cls.startedAt)} · {offline ? 'sin conexión · se guarda en este dispositivo' : hideReadings ? 'lecturas ocultas' : 'lecturas visibles'}
+          <strong className="ellipsis">
+            <span className="live-dot" aria-hidden="true" /> Lección {lessonNo}
+          </strong>
+          <span className="faint ellipsis" style={{ fontSize: 11 }}>
+            desde {time(cls.startedAt)}
+            {offline ? ' · sin conexión' : ''}
           </span>
         </div>
-        <Button label="Terminar" variant="primary" size="xs" onClick={() => navigate('/clase/fin')} />
-        <IconButton icon="trash" label="Eliminar la clase" color="var(--text-2)" onClick={() => setDeleting(true)} />
-        <IconButton icon="close" label="Salir sin terminar" onClick={() => replace('/')} />
+        <Menu
+          align="right"
+          options={[
+            { label: 'Nueva sección', on: () => setNextOpen(true) },
+            { label: hideReadings ? 'Mostrar las lecturas' : 'Ocultar las lecturas', on: () => actions.setSettings({ hideReadingsInClass: !hideReadings }) },
+            { label: toKanji ? 'Dejar el hiragana como lo escribo' : 'Pasar a kanji lo escrito en hiragana', on: () => actions.setSettings({ kanaToKanji: !toKanji }) },
+            { label: 'Eliminar la clase', on: () => setDeleting(true), danger: true },
+          ]}
+          trigger={(open, toggle) => <IconButton icon="more" label="Más opciones" active={open} onClick={toggle} />}
+        />
+        <Button label="Terminar" variant="primary" size="sm" onClick={() => navigate('/clase/fin')} />
       </header>
 
       <nav className="class-sections" aria-label="Secciones">
@@ -222,73 +204,96 @@ export function ClassMode() {
           {cls.sections.map((s) => {
             const on = s.id === current?.id;
             return (
-              <button key={s.id} type="button" role="tab" aria-selected={on} aria-label={s.title} className={on ? 'sec-tab on' : 'sec-tab'} onClick={() => actions.selectSection(s.id)}>
+              <button key={s.id} type="button" role="tab" aria-selected={on} className={on ? 'sec-tab on' : 'sec-tab'} onClick={() => pickSection(s.id)}>
                 <span lang="ja">{sectionMeta(s.kind).jp}</span>
-                {on ? ` ${s.title.split(' · ')[0].replace('Kanji y vocabulario', 'Kanji').replace('Frases de la hoja', 'Frases')}` : ''}
-                {!on && s.lines.length > 0 && <Icon name="check" size={12} color="var(--indigo)" strokeWidth={1.6} />}
+                <span className="t">{s.title.split(' · ')[0]}</span>
               </button>
             );
           })}
         </div>
-        <button type="button" className="sec-next" onClick={() => setNextOpen(true)}>
-          Siguiente <Icon name="chevron" size={14} />
+        <button type="button" className="sec-next" aria-label="Nueva sección" onClick={() => setNextOpen(true)}>
+          <Icon name="plus" size={16} />
+          <span className="t">Sección</span>
         </button>
         {hints.seen.intro && !hints.seen.next && <NextHint onDone={() => hints.done('next')} />}
       </nav>
 
       <div className="class-page" ref={page}>
-        {cls.sections.map((sec, si) => (
-          <section key={sec.id}>
-            <button type="button" className={sec.id === current?.id ? 'sec-head on' : 'sec-head'} onClick={() => actions.selectSection(sec.id)}>
-              <span>
-                {si + 1} · {sec.title.toUpperCase()}
-              </span>
-              <span className={isSentenceKind(sec.kind) ? 'faint' : 'indigo'}>{isSentenceKind(sec.kind) ? 'mantén pulsado para consultar' : summary(sec)}</span>
-            </button>
-            {sec.lines.map((line, li) => (
-              <Fragment key={line.id}>
-                <PageLine
-                  line={line}
-                  number={sec.kind === 'handout' ? li + 1 : undefined}
-                  learned={isSentenceKind(sec.kind) ? learnedToday : []}
-                  ownWords={ownWords}
-                  hideReadings={hideReadings}
-                  selected={selected.includes(line.id)}
-                  onWord={(w, long) => onWord(sec, line, w, long)}
-                  onInk={() => {
-                    setInkLine(line);
-                    setTyping(true);
-                  }}
-                  onDoubt={(index, cand) => {
-                    const chars = Array.from(plain(line.text));
-                    chars[index] = cand;
-                    const rest = line.doubts?.filter((d) => d.index !== index);
-                    actions.updateLine(line.id, { text: chars.join(''), doubts: rest?.length ? rest : undefined });
-                  }}
-                  onRedraw={() => actions.removeLine(line.id)}
-                  onLater={() => actions.updateLine(line.id, { unsure: true })}
-                />
-                {/* First-run hint 2: press and hold, under the first line of a handout or reading. */}
-                {li === 0 && sec.id === current?.id && isSentenceKind(sec.kind) && line.text && hints.seen.next && !hints.seen.lookup && <LookupHint onDone={() => hints.done('lookup')} />}
-              </Fragment>
-            ))}
-            {sec.heard?.length ? (
-              <div className="heard-line">
-                <span className="faint" style={{ fontSize: 11 }}>
-                  Oído:
+        {cls.sections.map((sec, si) => {
+          const isCurrent = sec.id === current?.id;
+          return (
+            <section key={sec.id}>
+              <button type="button" className={isCurrent ? 'sec-head on' : 'sec-head'} onClick={() => pickSection(sec.id)}>
+                <span>
+                  {si + 1} · {sec.title.toUpperCase()}
                 </span>
-                {sec.heard.map((h, i) => (
-                  <HeardChip key={i} kana={h} />
-                ))}
-              </div>
-            ) : null}
-            {sec.id === current?.id && (
-              <button type="button" className="sec-end" onClick={() => setNextOpen(true)}>
-                <span>Terminar «{sec.title.split(' · ')[0]}» · siguiente sección</span>
+                <span className={isSentenceKind(sec.kind) ? 'faint' : 'indigo'}>{isSentenceKind(sec.kind) ? 'selecciona una palabra para consultarla' : summary(sec)}</span>
               </button>
-            )}
-          </section>
-        ))}
+              {sec.lines.map((line, li) => (
+                <Fragment key={line.id}>
+                  {editing?.id === line.id ? (
+                    <LineEditor
+                      value={editing.text}
+                      unsure={!!line.unsure}
+                      onChange={(text) => setEditing({ id: line.id, text })}
+                      onSave={() => saveEdit(sec, line)}
+                      onCancel={() => setEditing(null)}
+                      onDoubt={() => actions.updateLine(line.id, { unsure: !line.unsure })}
+                      onDelete={() => remove(sec, line)}
+                    />
+                  ) : (
+                    <PageLine
+                      line={line}
+                      number={sec.kind === 'handout' ? li + 1 : undefined}
+                      learned={isSentenceKind(sec.kind) ? learnedToday : []}
+                      ownWords={ownWords}
+                      hideReadings={hideReadings}
+                      onEdit={() => {
+                        if (window.getSelection()?.isCollapsed === false) return; // selecting to look up, not editing
+                        setPopover(null);
+                        setEditing({ id: line.id, text: plain(line.text) });
+                      }}
+                    />
+                  )}
+                  {/* First-run hint 2: looking up, under the first line of a handout or reading. */}
+                  {li === 0 && isCurrent && isSentenceKind(sec.kind) && line.text && hints.seen.next && !hints.seen.lookup && <LookupHint onDone={() => hints.done('lookup')} />}
+                </Fragment>
+              ))}
+              {sec.heard?.length ? (
+                <div className="heard-line">
+                  <span className="faint" style={{ fontSize: 11 }}>
+                    Oído:
+                  </span>
+                  <span lang="ja">{sec.heard.join('、')}</span>
+                </div>
+              ) : null}
+              {isCurrent ? (
+                <div className="composer">
+                  <textarea
+                    ref={composer}
+                    rows={1}
+                    lang="ja"
+                    enterKeyHint="enter"
+                    aria-label={`Nueva línea en ${sec.title}`}
+                    placeholder={sec.lines.length ? 'Siguiente línea…' : 'Escribe aquí…'}
+                    value={draft}
+                    autoFocus={hints.seen.intro}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onFocus={() => setEditing(null)}
+                    onKeyDown={(e) => {
+                      // Enter adds the line (Gboard's Enter too); while composing kana it confirms the IME instead.
+                      if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        addLine();
+                      }
+                    }}
+                  />
+                  {draft.trim() && <IconButton icon="check" label="Añadir la línea" active size={40} onClick={addLine} />}
+                </div>
+              ) : null}
+            </section>
+          );
+        })}
         <div className="class-legend" aria-hidden="true">
           <span>
             <i className="learned" /> aprendido hoy
@@ -302,10 +307,14 @@ export function ClassMode() {
       {popover && (
         <LookupPopover
           word={popover.word}
-          onClose={() => setPopover(null)}
+          onClose={() => {
+            setPopover(null);
+            window.getSelection()?.removeAllRanges();
+          }}
           onSave={() => {
             actions.addEntry({ type: 'word', text: findWord(popover.word)?.text ?? popover.word, lookedUp: true, lessonId: cls.lessonId, sectionId: current?.id, examples: [{ jp: popover.context, source: 'class' }] });
             setPopover(null);
+            window.getSelection()?.removeAllRanges();
           }}
           onExplain={() => {
             setExplain({ text: popover.word, context: popover.context });
@@ -313,144 +322,48 @@ export function ClassMode() {
           }}
         />
       )}
-
-      {/* Writing zone: only the word being written shows as ink */}
-      {!typing && (tool === 'pen' || tool === 'eraser') && (
-        <div className="write-zone">
-          <DrawPad
-            strokes={ink}
-            onChange={setInk}
-            onStrokeEnd={onStrokeEnd}
-            erase={tool === 'eraser'}
-            className="grow"
-            guide={
-              <div className="write-guide">
-                {recognizing && <span>Reconociendo…</span>}
-                {ink.length === 0 && !recognizing && <span>{isConversation ? 'Escribe aquí · usa «Oído» para lo que oyes en kana' : 'Escribe aquí · se convierte al parar'}</span>}
-                <i />
-              </div>
-            }
-          />
-          {ink.length > 0 && (
-            <div className="write-done">
-              <Button label="Listo" variant="primary" size="xs" onClick={() => commitInk(ink)} />
-            </div>
-          )}
-        </div>
-      )}
-
-      {typing && (
-        <div className="type-zone">
-          {inkLine?.ink && (
-            <div className="row" style={{ gap: 10 }}>
-              <span className="ink-chip">
-                <InkThumb strokes={inkLine.ink} width={62} height={34} />
-              </span>
-              <span className="muted" style={{ fontSize: 12 }}>
-                Teclea lo que escribiste (Gboard a mano funciona aquí)
-              </span>
-            </div>
-          )}
-          <form
-            className="row"
-            style={{ gap: 8 }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              submitTyped();
+      {undo && (
+        <div className="undo-bar" role="status">
+          <span className="grow">{undo.kind === 'deleted' ? 'Línea borrada' : 'Pasado a kanji'}</span>
+          <button
+            type="button"
+            onClick={() => {
+              if (undo.kind === 'deleted') actions.restoreLine(undo.sectionId, undo.index, undo.line);
+              else actions.updateLine(undo.lineId, { text: undo.original });
+              setUndo(null);
             }}
           >
-            {isConversation && (
-              <button type="button" className={heardMode ? 'chip on' : 'chip'} aria-pressed={heardMode} style={{ height: 44 }} onClick={() => setHeardMode((v) => !v)}>
-                Oído
-              </button>
-            )}
-            <input
-              autoFocus
-              lang="ja"
-              className="field strong grow"
-              aria-label={heardMode ? 'Palabra oída, en kana' : 'Teclear una línea'}
-              placeholder={heardMode ? 'Lo que oíste, en kana' : 'Teclea una línea'}
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              style={{ fontSize: 17 }}
-            />
-            <IconButton icon="check" label="Añadir línea" active onClick={submitTyped} />
-          </form>
+            Deshacer
+          </button>
         </div>
       )}
-
-      {selected.length > 0 && (
-        <div className="select-bar">
-          <span className="muted grow" style={{ fontSize: 12 }}>
-            {selected.length} {selected.length === 1 ? 'línea seleccionada' : 'líneas seleccionadas'}
-          </span>
-          <Button
-            label="Explicar"
-            icon="sparkle"
-            size="sm"
-            onClick={() => {
-              const text = cls.sections
-                .flatMap((s) => s.lines)
-                .filter((l) => selected.includes(l.id))
-                .map((l) => l.text)
-                .join(' ');
-              setExplain({ text, context: text });
-              setSelected([]);
-            }}
-          />
-          <Button
-            label="Borrar"
-            variant="danger"
-            size="sm"
-            onClick={() => {
-              for (const s of cls.sections) for (const l of s.lines) if (selected.includes(l.id)) deleteLine(l, s.id);
-              setSelected([]);
-            }}
-          />
-        </div>
-      )}
-
-      <div className="tools" role="toolbar" aria-label="Herramientas">
-        <IconButton icon="pen" label="Pluma" active={tool === 'pen' && !typing} onClick={() => pickTool('pen')} />
-        <IconButton icon="marker" label="Rotulador: resaltar para explicar" active={tool === 'marker'} onClick={() => pickTool('marker')} />
-        <IconButton icon="eraser" label="Borrador" active={tool === 'eraser'} onClick={() => pickTool('eraser')} />
-        <IconButton icon="lasso" label="Lazo: seleccionar" active={tool === 'lasso'} onClick={() => pickTool('lasso')} />
-        <IconButton icon="doubt" label="Marcar duda en la última línea" color="var(--vermilion)" onClick={markDoubt} />
-        <IconButton
-          icon="keyboard"
-          label="Teclear"
-          active={typing}
-          onClick={() => {
-            setTyping((v) => !v);
-            setInkLine(null);
-            setHeardMode(false);
-          }}
-        />
-        <IconButton icon="undo" label="Deshacer" onClick={undo} />
-      </div>
 
       {nextOpen && current && (
         <SectionDialog
-          title="Siguiente sección"
-          subtitle={`Termina «${current.title}» (${current.lines.length} ${current.lines.length === 1 ? 'línea' : 'líneas'}) y empieza otra`}
+          title="Nueva sección"
+          subtitle={`Después de «${current.title}» (${current.lines.length} ${current.lines.length === 1 ? 'línea' : 'líneas'})`}
           initial={NEXT_SUGGESTION[current.kind] ?? 'notes'}
           hint="sugerida"
-          confirmLabel="Empezar sección"
+          confirmLabel="Empezar"
           onCancel={() => setNextOpen(false)}
           onConfirm={(kind, title) => {
             actions.addSection(kind, title);
             setNextOpen(false);
+            focusComposer();
             toEnd();
-          }}
-          onFinish={() => {
-            setNextOpen(false);
-            navigate('/clase/fin');
           }}
         />
       )}
       {deleting && <DeleteClassDialog classId={cls.id} onCancel={() => setDeleting(false)} onDeleted={() => replace('/')} />}
       {explain && <ExplainSheet text={explain.text} context={explain.context} onClose={() => setExplain(null)} />}
-      {!hints.seen.intro && <ClassIntro onStart={() => hints.done('intro')} />}
+      {!hints.seen.intro && (
+        <ClassIntro
+          onStart={() => {
+            hints.done('intro');
+            focusComposer();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -463,182 +376,99 @@ function summary(sec: ClassSection) {
 
 const CIRCLED = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
 
-/** Click, plus press-and-hold (touch / pen) or right-click (mouse) for the "long" action. */
-function usePress(onPress: (long: boolean) => void) {
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const fired = useRef(false);
-  const clear = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-  };
-  return {
-    onPointerDown: (e: RPointerEvent) => {
-      if (e.button !== 0) return;
-      fired.current = false;
-      clear();
-      timer.current = setTimeout(() => {
-        fired.current = true;
-        onPress(true);
-      }, LONG_MS);
-    },
-    onPointerUp: clear,
-    onPointerLeave: clear,
-    onPointerCancel: clear,
-    onClick: () => {
-      if (!fired.current) onPress(false);
-      fired.current = false;
-    },
-    onContextMenu: (e: React.MouseEvent) => {
-      e.preventDefault();
-      clear();
-      fired.current = false;
-      onPress(true);
-    },
-  };
-}
-
-function Word({ text, className, onWord }: { text: string; className?: string; onWord: (word: string, long: boolean) => void }) {
-  const press = usePress((long) => onWord(text, long));
-  return (
-    <span role="button" tabIndex={0} className={['w', className].filter(Boolean).join(' ')} onKeyDown={(e) => e.key === 'Enter' && onWord(text, true)} {...press}>
-      {text}
-    </span>
-  );
-}
-
-function PageLine({
-  line,
-  number,
-  learned,
-  ownWords,
-  hideReadings,
-  selected,
-  onWord,
-  onInk,
-  onDoubt,
-  onRedraw,
-  onLater,
-}: {
-  line: ClassLine;
-  number?: number;
-  learned: string[];
-  ownWords: string[];
-  hideReadings: boolean;
-  selected: boolean;
-  onWord: (word: string, long: boolean) => void;
-  onInk: () => void;
-  onDoubt: (index: number, cand: string) => void;
-  onRedraw: () => void;
-  onLater: () => void;
-}) {
-  const [doubtOpen, setDoubtOpen] = useState<number | null>(null);
-  const doubtAt = (i: number) => line.doubts?.find((d) => d.index === i);
-  const tokens = useMemo(() => tokenize(plain(line.text), ownWords), [line.text, ownWords]);
+/** A written line: tap to edit it, select part of it to look it up. */
+function PageLine({ line, number, learned, ownWords, hideReadings, onEdit }: { line: ClassLine; number?: number; learned: string[]; ownWords: string[]; hideReadings: boolean; onEdit: () => void }) {
+  const text = plain(line.text);
+  const tokens = useMemo(() => tokenize(text, ownWords), [text, ownWords]);
   const looked = (line.lookups?.length ?? 0) > 0;
-  const prefix = number ? `${CIRCLED[number - 1] ?? `${number}.`} ` : '';
-  const open = doubtOpen !== null ? doubtAt(doubtOpen) : undefined;
-
   return (
-    <div className={selected ? 'pline sel' : 'pline'}>
+    <div className="pline">
       <span className="margin">{looked && <span className="dot" aria-label="Consultado" style={{ background: 'var(--vermilion)' }} />}</span>
-      <div className="ptext" lang="ja">
-        {line.pendingInk ? (
-          <button type="button" className="pending" aria-label="Escritura sin reconocer. Toca para teclearla" onClick={onInk}>
-            <span className="pending-ink">
-              <InkThumb strokes={line.ink ?? []} width={84} height={30} />
-            </span>
-            <span lang="es">sin reconocer · toca para teclear o irá a la bandeja</span>
-          </button>
-        ) : (
-          <>
-            {prefix}
-            {line.doubts?.length ? (
-              Array.from(plain(line.text)).map((ch, i) =>
-                doubtAt(i) ? (
-                  <button key={i} type="button" className="doubt-ch" aria-label={`${ch}: kanji dudoso, ver alternativas`} onClick={() => setDoubtOpen(doubtOpen === i ? null : i)}>
-                    {ch}
-                  </button>
-                ) : (
-                  <span key={i}>{ch}</span>
-                ),
-              )
-            ) : hideReadings || !/\{/.test(line.text) ? (
-              tokens.map((tk, i) => {
-                if (!/[㐀-鿿]/.test(tk.text)) return <Word key={i} text={tk.text} onWord={onWord} />;
-                const isLearned = tokenIn(tk, learned) || learned.some((w) => Array.from(w).length === 1 && tk.text.includes(w));
-                const isLooked = tokenIn(tk, line.lookups) || tokenIn(tk, line.highlights);
-                return <Word key={i} text={tk.text} className={[isLearned && 'learned', isLooked && 'looked'].filter(Boolean).join(' ')} onWord={onWord} />;
-              })
-            ) : (
-              <Furigana text={line.text} size={18} color="var(--ink-soft)" />
-            )}
-            {line.unsure && <span className="unsure-mark">？</span>}
-          </>
-        )}
-      </div>
-      {line.doubts?.length && !line.unsure ? <IconButton icon="doubt" label="Ver alternativas" color="var(--vermilion)" size={36} onClick={() => setDoubtOpen(doubtOpen === null ? line.doubts![0].index : null)} /> : null}
-      {open && doubtOpen !== null && (
-        <div className="doubt-pop" role="dialog" aria-label="Alternativas">
-          <div className="row" style={{ gap: 10 }}>
-            {line.ink && (
-              <span className="cand-ink">
-                <InkThumb strokes={line.ink} width={36} height={36} />
+      <div className="ptext" lang="ja" data-line={line.id} data-text={text} onClick={onEdit} title="Toca para cambiarla">
+        {number ? `${CIRCLED[number - 1] ?? `${number}.`} ` : null}
+        {!text ? (
+          <span className="faint" lang="es" style={{ fontSize: 13 }}>
+            línea sin texto · toca para escribirla
+          </span>
+        ) : hideReadings || !/\{/.test(line.text) ? (
+          tokens.map((tk, i) => {
+            if (!/[\u3400-\u9fff]/.test(tk.text)) return <span key={i}>{tk.text}</span>;
+            const isLearned = tokenIn(tk, learned) || learned.some((w) => Array.from(w).length === 1 && tk.text.includes(w));
+            const isLooked = tokenIn(tk, line.lookups) || tokenIn(tk, line.highlights);
+            return (
+              <span key={i} className={[isLearned && 'learned', isLooked && 'looked'].filter(Boolean).join(' ') || undefined}>
+                {tk.text}
               </span>
-            )}
-            {open.candidates.map((c, i) => (
-              <button
-                key={c}
-                type="button"
-                className={i === 0 ? 'cand-ch first' : 'cand-ch'}
-                lang="ja"
-                aria-label={`Elegir ${c}`}
-                onClick={() => {
-                  onDoubt(doubtOpen, c);
-                  setDoubtOpen(null);
-                }}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
-          <div className="row" style={{ gap: 8 }}>
-            <Button
-              label="Redibujar"
-              icon="redraw"
-              size="sm"
-              className="grow"
-              onClick={() => {
-                setDoubtOpen(null);
-                onRedraw();
-              }}
-            />
-            <Button
-              label="Después"
-              icon="later"
-              size="sm"
-              className="grow"
-              onClick={() => {
-                setDoubtOpen(null);
-                onLater();
-              }}
-            />
-          </div>
-        </div>
-      )}
+            );
+          })
+        ) : (
+          <Furigana text={line.text} size={18} color="var(--ink-soft)" />
+        )}
+        {line.unsure && <span className="unsure-mark">？</span>}
+      </div>
     </div>
   );
 }
 
-function HeardChip({ kana }: { kana: string }) {
-  const [open, setOpen] = useState(false);
-  const guess = useMemo(() => {
-    const w = findByReading(kana);
-    return w ? plain(w.text) : null;
-  }, [kana]);
+/** Editing a line in place: Enter saves, Esc cancels; Duda and Borrar under it. */
+function LineEditor({
+  value,
+  unsure,
+  onChange,
+  onSave,
+  onCancel,
+  onDoubt,
+  onDelete,
+}: {
+  value: string;
+  unsure: boolean;
+  onChange: (v: string) => void;
+  onSave: () => void;
+  onCancel: () => void;
+  onDoubt: () => void;
+  onDelete: () => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
   return (
-    <button type="button" className="heard-chip" lang="ja" aria-label={`${kana}. Ver kanji probable`} onClick={() => setOpen((v) => !v)}>
-      {open ? (guess ? `${kana} → ${guess}` : `${kana} · sin propuesta`) : kana}
-    </button>
+    <div
+      className="pline editing"
+      ref={box}
+      onBlur={(e) => {
+        // Leaving the line (not to one of its own buttons) saves it.
+        if (!box.current?.contains(e.relatedTarget as Node)) onSave();
+      }}
+    >
+      <span className="margin" />
+      <div className="col grow" style={{ gap: 8, minWidth: 0, padding: '6px 16px 4px 12px' }}>
+        <textarea
+          autoFocus
+          rows={1}
+          lang="ja"
+          className="line-input"
+          aria-label="Cambiar la línea"
+          value={value}
+          onFocus={(e) => e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length)}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              onSave();
+            }
+            if (e.key === 'Escape') onCancel();
+          }}
+        />
+        <div className="row" style={{ gap: 6 }}>
+          <button type="button" className={unsure ? 'chip on' : 'chip'} aria-pressed={unsure} onClick={onDoubt}>
+            ？ Duda
+          </button>
+          <button type="button" className="chip danger" onClick={onDelete}>
+            Borrar
+          </button>
+          <span className="grow" />
+          <Button label="Listo" variant="primary" size="xs" onClick={onSave} />
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -656,14 +486,13 @@ function LookupPopover({ word, onClose, onSave, onExplain }: { word: string; onC
     <div className="lookup-pop" role="dialog" aria-label={`Consulta de ${word}`}>
       <div className="row" style={{ alignItems: 'flex-end', gap: 12 }}>
         <Furigana text={w?.text ?? (counter?.reading ? toMarkup(word, counter.reading) : word)} size={26} color="var(--paper)" rubyColor="var(--on-ink-muted)" />
-        <span style={{ fontSize: 15 }}>{w ? w.meanings.join(', ') : counter ? 'número con contador' : 'No está en el diccionario incluido'}</span>
+        <span style={{ fontSize: 15, minWidth: 0 }}>{w ? w.meanings.slice(0, 3).join(', ') : counter ? 'número con contador' : 'No está en el diccionario incluido'}</span>
       </div>
       {conjugated ? (
         <span className="sub" lang="ja">
           {word}: forma de {conjugated}
         </span>
       ) : null}
-      {w?.note || w?.pos ? <span className="sub">{w.note ?? w.pos}</span> : null}
       <div className="row" style={{ gap: 6, paddingTop: 2 }}>
         <button type="button" className="save" onClick={onSave}>
           Guardar palabra
@@ -672,7 +501,7 @@ function LookupPopover({ word, onClose, onSave, onExplain }: { word: string; onC
           <Icon name="sparkle" size={14} /> Explicar
         </button>
         <button type="button" className="sub" style={{ marginLeft: 'auto' }} onClick={onClose}>
-          Ocultar
+          Cerrar
         </button>
       </div>
       <span className="row" style={{ gap: 6, fontSize: 11, color: 'var(--vermilion-on-ink)' }}>

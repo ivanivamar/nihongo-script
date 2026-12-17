@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-export type MenuOption = { label: string; on: () => void };
+export type MenuOption = { label: string; on: () => void; danger?: boolean };
 
 /** A trigger plus a small dropdown list; closes on pick, outside click or Escape. */
 export function Menu({ trigger, options, align = 'left' }: { trigger: (open: boolean, toggle: () => void) => ReactNode; options: MenuOption[]; align?: 'left' | 'right' }) {
@@ -27,6 +27,7 @@ export function Menu({ trigger, options, align = 'left' }: { trigger: (open: boo
               key={o.label}
               type="button"
               role="menuitem"
+              className={o.danger ? 'danger' : undefined}
               onClick={() => {
                 o.on();
                 setOpen(false);

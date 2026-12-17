@@ -6,7 +6,8 @@
 //   node scripts/data/build-words.mjs --jmdict <file> uses a local JMdict or JMdict.gz
 //
 // Kept: entries marked common (news1, ichi1, spec1/2, gai1) and every entry with a Spanish gloss.
-// Pack format: { v, source, pos: string[], e: [kanji[], kana[], [posIdx[], es[], en[]][], nfRank][] }
+// Pack format: { v, source, pos: string[], e: [kanji[], kana[], [posIdx[], es[], en[]][], nfRank, usuallyKana?][] }
+// usuallyKana is 1 when the main sense is marked "usually written in kana" (ある, ください…): kana → kanji leaves it alone.
 // Licence: JMdict © EDRDG, CC BY-SA 4.0 — keep the attribution in the app.
 
 import fs from 'node:fs';
@@ -59,7 +60,11 @@ export function parseJMdict(xml) {
     const senses = [];
     let lastPos = [];
     let hasEs = false;
+    let uk = 0;
+    let first = true;
     for (const s of all(/<sense>([\s\S]*?)<\/sense>/g, e)) {
+      if (first && /<misc>&uk;<\/misc>/.test(s)) uk = 1;
+      first = false;
       let pos = all(/<pos>&([^;]+);<\/pos>/g, s);
       if (!pos.length) pos = lastPos;
       lastPos = pos;
@@ -74,7 +79,9 @@ export function parseJMdict(xml) {
       senses.push([pos.map(posIdx), es.slice(0, 5), en.slice(0, 4)]);
     }
     if (!(common || hasEs) || !senses.length) continue;
-    out.push([keb.slice(0, 3), reb.slice(0, 3), senses.slice(0, 6), common ? Math.min(nf, 48) : 99]);
+    const row = [keb.slice(0, 3), reb.slice(0, 3), senses.slice(0, 6), common ? Math.min(nf, 48) : 99];
+    if (uk) row.push(1);
+    out.push(row);
   }
   out.sort((a, b) => a[3] - b[3]);
   return { pos: posList, e: out };

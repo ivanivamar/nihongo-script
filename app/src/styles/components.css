@@ -209,6 +209,9 @@ table.conj td {
   color: var(--ink);
   white-space: nowrap;
 }
+.menu button.danger {
+  color: var(--vermilion-dark);
+}
 .menu button:hover,
 .menu button:focus-visible {
   background: var(--paper);
@@ -469,7 +472,7 @@ table.conj td {
   z-index: 20;
 }
 .hint-next .callout::before {
-  right: 40px;
+  right: 16px;
 }
 .hint-lookup {
   margin: 10px 16px 6px 44px;
@@ -477,4 +480,16 @@ table.conj td {
 }
 .hint-lookup .callout::before {
   left: 40px;
+}
+/* Dialog buttons wrap instead of overflowing on narrow screens. */
+.modal-box .row {
+  flex-wrap: wrap;
+}
+.modal-box .btn {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.2;
+}
+.modal-box .btn.grow {
+  min-width: 120px;
 }

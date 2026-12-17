@@ -17,10 +17,10 @@ export function useClassHints() {
 }
 
 const POINTS: { icon: IconName; title: string; body: string }[] = [
-  { icon: 'pen', title: 'Escribe lo que quieras', body: 'Kanji, frases de la hoja, ejercicios, notas en español. Nada se traduce solo.' },
-  { icon: 'search', title: 'Mantén pulsado para consultar', body: 'Ves la lectura y el significado. Lo que consultes irá a tu repaso.' },
-  { icon: 'lasso', title: 'Rodea para guardar', body: 'El lazo convierte algo en entrada. «?» marca una duda.' },
-  { icon: 'plus', title: 'Una sección por actividad', body: 'Cuando cambiéis de actividad, toca «Siguiente». «Terminar» cierra la clase.' },
+  { icon: 'keyboard', title: 'Escribe con el teclado', body: 'Cada Intro es una línea nueva. Lo que escribas en hiragana pasa a kanji (con «Deshacer» si no lo quieres).' },
+  { icon: 'pen', title: 'Toca una línea para cambiarla', body: 'Corrígela, márcala como duda o bórrala.' },
+  { icon: 'search', title: 'Selecciona una palabra para consultarla', body: 'Mantén el dedo encima para seleccionarla: ves la lectura y el significado, y va a tu repaso.' },
+  { icon: 'plus', title: 'Una sección por actividad', body: 'Cuando cambiéis de actividad, toca «+ Sección». «Terminar» cierra la clase.' },
 ];
 
 /** First time in class mode: what the notepad does. */
@@ -75,11 +75,11 @@ function Callout({ title, body, step, onDone, footer }: { title: string; body: s
   );
 }
 
-/** Hint 1: points up at "Siguiente" in the section bar. */
+/** Hint 1: points up at "+ Sección" in the section bar. */
 export function NextHint({ onDone }: { onDone: () => void }) {
   return (
     <div className="hint-next">
-      <Callout title="Cuando cambiéis de actividad" body="Toca «Siguiente» y elige qué viene: la hoja de frases, una lectura, un ejercicio…" step="1 de 2" onDone={onDone} />
+      <Callout title="Cuando cambiéis de actividad" body="Toca «+ Sección» y elige qué viene: la hoja de frases, una lectura, un ejercicio…" step="1 de 2" onDone={onDone} />
     </div>
   );
 }
@@ -90,7 +90,7 @@ export function LookupHint({ onDone }: { onDone: () => void }) {
     <div className="hint-lookup">
       <Callout
         title="¿No sabes leer una palabra?"
-        body="Mantenla pulsada (o haz clic derecho) para ver su lectura y significado. Aquí las lecturas quedan ocultas, y lo que consultes irá a tu repaso."
+        body="Selecciónala (mantén el dedo encima, o arrastra con el ratón) para ver su lectura y significado. Lo que consultes irá a tu repaso."
         step="2 de 2"
         onDone={onDone}
         footer={

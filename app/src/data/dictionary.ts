@@ -30,7 +30,7 @@ const STARTER: DictWord[] = [
 
 /* ---------- pack types ---------- */
 
-type WordsPack = { v: number; source: string; pos: string[]; e: [string[], string[], [number[], string[], string[]][], number][] };
+type WordsPack = { v: number; source: string; pos: string[]; e: [string[], string[], [number[], string[], string[]][], number, (0 | 1)?][] };
 type KanjiRow = [string[], string[], string[], string[], number, string, string[], string, number, number, string[]];
 
 let words: WordsPack | null = null;
@@ -223,6 +223,16 @@ function findExact(jp: string): DictWord | undefined {
     }
   }
   return undefined;
+}
+
+/** Raw dictionary entries read as `kana`: spellings, POS codes, frequency rank (1 best, 99 rare), usually-kana flag. */
+export function entriesByReading(kana: string): { ks: string[]; pos: string[]; freq: number; uk: boolean }[] {
+  const hit = byReading?.get(kana);
+  if (!hit || !words) return [];
+  return hit.map((i) => {
+    const [ks, , senses, freq, uk] = words!.e[i];
+    return { ks, pos: Array.from(new Set(senses.flatMap((x) => x[0].map((p) => words!.pos[p])))), freq, uk: uk === 1 };
+  });
 }
 
 export function findByReading(kana: string): DictWord | undefined {

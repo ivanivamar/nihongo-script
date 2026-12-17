@@ -112,6 +112,8 @@ export type Settings = {
   /** Last text pasted in the Reader. */
   readerText?: string;
   level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+  /** Class mode turns words typed in hiragana into kanji (on unless turned off). */
+  kanaToKanji?: boolean;
   /** Class-mode first-run help already seen: welcome card, "Siguiente" hint, press-and-hold hint. */
   classHints?: { intro?: boolean; next?: boolean; lookup?: boolean };
 };
