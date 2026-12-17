@@ -9,9 +9,9 @@ import { Menu } from '@/components/Menu';
 import { DeleteClassDialog } from '@/components/DeleteClassDialog';
 import { SectionDialog } from '@/components/SectionDialog';
 import { Button, IconButton } from '@/components/ui';
-import { findWord, plain } from '@/data/dictionary';
+import { findWord, getKanji, plain, wordsWithKanji } from '@/data/dictionary';
 import { activeClass, NEXT_SUGGESTION, sectionMeta, useStore } from '@/data/store';
-import type { ClassLine, ClassSection, SectionKind } from '@/data/types';
+import type { ClassLine, ClassSection, Entry, SectionKind } from '@/data/types';
 import { shortDate, time, weekday } from '@/lib/format';
 import { toMarkup } from '@/lib/furigana';
 import { kanaToKanji } from '@/lib/kanaToKanji';
@@ -66,8 +66,10 @@ const JAPANESE = /[\u3040-\u30ff\u3400-\u9fff]/;
 /**
  * Class mode: a section-by-section notepad you type into (Gboard's handwriting keyboard works too).
  * - Write: the empty line at the end of the current section; Enter adds it and keeps you there.
- * - Edit: tap any line; Enter saves, clearing it deletes it (with Deshacer).
- * - Look up: select (highlight) a word; its reading and meaning show at the bottom and it goes to review.
+ * - Look up: tap a kanji word (or select any part of a line); its reading and meaning show at the
+ *   bottom and it goes to review.
+ * - Edit: tap the line anywhere else (its kana or the empty space after it); Enter saves, clearing it
+ *   deletes it (with Deshacer).
  */
 export function ClassMode() {
   const { cls, entries, hideReadings, toKanji, lessons } = useStore(
@@ -227,7 +229,7 @@ export function ClassMode() {
                 <span>
                   {si + 1} · {sec.title.toUpperCase()}
                 </span>
-                <span className={isSentenceKind(sec.kind) ? 'faint' : 'indigo'}>{isSentenceKind(sec.kind) ? 'selecciona una palabra para consultarla' : summary(sec)}</span>
+                <span className={isSentenceKind(sec.kind) ? 'faint' : 'indigo'}>{isSentenceKind(sec.kind) ? 'toca un kanji para consultarlo' : summary(sec)}</span>
               </button>
               {sec.lines.map((line, li) => (
                 <Fragment key={line.id}>
@@ -252,6 +254,10 @@ export function ClassMode() {
                         if (window.getSelection()?.isCollapsed === false) return; // selecting to look up, not editing
                         setPopover(null);
                         setEditing({ id: line.id, text: plain(line.text) });
+                      }}
+                      onLookup={(word) => {
+                        actions.markLookup(line.id, word);
+                        setPopover({ word, lineId: line.id, context: plain(line.text) });
                       }}
                     />
                   )}
@@ -376,33 +382,60 @@ function summary(sec: ClassSection) {
 
 const CIRCLED = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
 
-/** A written line: tap to edit it, select part of it to look it up. */
-function PageLine({ line, number, learned, ownWords, hideReadings, onEdit }: { line: ClassLine; number?: number; learned: string[]; ownWords: string[]; hideReadings: boolean; onEdit: () => void }) {
+/** A written line: tap a kanji word to look it up, tap anywhere else to edit the line; selecting also looks up. */
+function PageLine({
+  line,
+  number,
+  learned,
+  ownWords,
+  hideReadings,
+  onEdit,
+  onLookup,
+}: {
+  line: ClassLine;
+  number?: number;
+  learned: string[];
+  ownWords: string[];
+  hideReadings: boolean;
+  onEdit: () => void;
+  onLookup: (word: string) => void;
+}) {
   const text = plain(line.text);
   const tokens = useMemo(() => tokenize(text, ownWords), [text, ownWords]);
   const looked = (line.lookups?.length ?? 0) > 0;
   return (
     <div className="pline">
       <span className="margin">{looked && <span className="dot" aria-label="Consultado" style={{ background: 'var(--vermilion)' }} />}</span>
-      <div className="ptext" lang="ja" data-line={line.id} data-text={text} onClick={onEdit} title="Toca para cambiarla">
+      <div className="ptext" lang="ja" data-line={line.id} data-text={text} onClick={onEdit}>
         {number ? `${CIRCLED[number - 1] ?? `${number}.`} ` : null}
         {!text ? (
           <span className="faint" lang="es" style={{ fontSize: 13 }}>
             línea sin texto · toca para escribirla
           </span>
-        ) : hideReadings || !/\{/.test(line.text) ? (
+        ) : (
           tokens.map((tk, i) => {
             if (!/[\u3400-\u9fff]/.test(tk.text)) return <span key={i}>{tk.text}</span>;
             const isLearned = tokenIn(tk, learned) || learned.some((w) => Array.from(w).length === 1 && tk.text.includes(w));
             const isLooked = tokenIn(tk, line.lookups) || tokenIn(tk, line.highlights);
             return (
-              <span key={i} className={[isLearned && 'learned', isLooked && 'looked'].filter(Boolean).join(' ') || undefined}>
-                {tk.text}
+              <span
+                key={i}
+                role="button"
+                tabIndex={0}
+                aria-label={`Consultar ${tk.text}`}
+                className={['kw', isLearned && 'learned', isLooked && 'looked'].filter(Boolean).join(' ')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (window.getSelection()?.isCollapsed === false) return; // the highlight lookup handles it
+                  onLookup(tk.text);
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && (e.stopPropagation(), onLookup(tk.text))}
+              >
+                {/* readings shown only when "Mostrar las lecturas" is on */}
+                {!hideReadings && tk.reading ? <Furigana text={toMarkup(tk.text, tk.reading)} size={18} color="var(--ink-soft)" /> : tk.text}
               </span>
             );
           })
-        ) : (
-          <Furigana text={line.text} size={18} color="var(--ink-soft)" />
         )}
         {line.unsure && <span className="unsure-mark">？</span>}
       </div>
@@ -473,10 +506,13 @@ function LineEditor({
 }
 
 function LookupPopover({ word, onClose, onSave, onExplain }: { word: string; onClose: () => void; onSave: () => void; onExplain: () => void }) {
+  const entries = useStore((st) => st.entries);
   const w = findWord(word);
   // 働いた shows the entry for 働く; 三年間 has no entry but still gets its reading.
   const conjugated = w && plain(w.text) !== word ? plain(w.text) : undefined;
   const counter = !w ? tokenize(word).find((t) => t.counter && t.text === word) : undefined;
+  const others = (w?.readings ?? []).filter((r) => r !== w?.reading);
+  const kanji = Array.from(new Set(Array.from(word).filter((c) => /[\u3400-\u9fff]/.test(c)))).slice(0, 3);
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', key);
@@ -484,15 +520,28 @@ function LookupPopover({ word, onClose, onSave, onExplain }: { word: string; onC
   }, [onClose]);
   return (
     <div className="lookup-pop" role="dialog" aria-label={`Consulta de ${word}`}>
-      <div className="row" style={{ alignItems: 'flex-end', gap: 12 }}>
-        <Furigana text={w?.text ?? (counter?.reading ? toMarkup(word, counter.reading) : word)} size={26} color="var(--paper)" rubyColor="var(--on-ink-muted)" />
-        <span style={{ fontSize: 15, minWidth: 0 }}>{w ? w.meanings.slice(0, 3).join(', ') : counter ? 'número con contador' : 'No está en el diccionario incluido'}</span>
+      <div className="lookup-scroll">
+        <div className="row" style={{ alignItems: 'flex-end', gap: 12 }}>
+          <Furigana text={w?.text ?? (counter?.reading ? toMarkup(word, counter.reading) : word)} size={26} color="var(--paper)" rubyColor="var(--on-ink-muted)" />
+          <span style={{ fontSize: 15, minWidth: 0 }}>{w ? w.meanings.slice(0, 3).join(', ') : counter ? 'número con contador' : 'No está en el diccionario incluido'}</span>
+        </div>
+        {conjugated ? (
+          <span className="sub" lang="ja">
+            {word}: forma de {conjugated}
+          </span>
+        ) : null}
+        {others.length > 0 && (
+          <span className="sub">
+            También se lee{' '}
+            <span lang="ja" style={{ color: 'var(--paper)' }}>
+              {others.join('・')}
+            </span>
+          </span>
+        )}
+        {kanji.map((ch) => (
+          <KanjiInfoRow key={ch} ch={ch} word={plain(w?.text ?? word)} own={entries} />
+        ))}
       </div>
-      {conjugated ? (
-        <span className="sub" lang="ja">
-          {word}: forma de {conjugated}
-        </span>
-      ) : null}
       <div className="row" style={{ gap: 6, paddingTop: 2 }}>
         <button type="button" className="save" onClick={onSave}>
           Guardar palabra
@@ -507,6 +556,61 @@ function LookupPopover({ word, onClose, onSave, onExplain }: { word: string; onC
       <span className="row" style={{ gap: 6, fontSize: 11, color: 'var(--vermilion-on-ink)' }}>
         <span className="dot" style={{ background: 'var(--vermilion-on-ink)' }} /> Consultado · irá a tu repaso
       </span>
+    </div>
+  );
+}
+
+/** One kanji of the looked-up word: its meaning, every on and kun reading, and words that use it (yours first). */
+function KanjiInfoRow({ ch, word, own }: { ch: string; word: string; own: Entry[] }) {
+  const k = getKanji(ch);
+  const mine = own.filter((e) => (e.type === 'word' || e.type === 'expression') && plain(e.text).includes(ch) && plain(e.text) !== word).slice(0, 2);
+  const seen = new Set([word, ...mine.map((e) => plain(e.text))]);
+  const dict = wordsWithKanji(ch, 5)
+    .filter((d) => !seen.has(plain(d.text)))
+    .slice(0, 4 - mine.length);
+  const examples = [...mine.map((e) => ({ text: e.text, reading: e.reading, meaning: e.meanings[0], mine: true })), ...dict.map((d) => ({ text: d.text, reading: d.reading, meaning: d.meanings[0], mine: false }))];
+  return (
+    <div className="kinfo">
+      <span className="kch serif" lang="ja">
+        {ch}
+      </span>
+      <div className="col grow" style={{ gap: 4, minWidth: 0 }}>
+        <span style={{ fontSize: 14 }}>{k?.meaning ?? '—'}</span>
+        {k && (k.on.length > 0 || k.kun.length > 0) && (
+          <span className="sub" lang="ja">
+            {k.on.length > 0 && (
+              <>
+                <span className="lbl" lang="es">
+                  on
+                </span>{' '}
+                {k.on.join('・')}
+              </>
+            )}
+            {k.on.length > 0 && k.kun.length > 0 ? '　' : null}
+            {k.kun.length > 0 && (
+              <>
+                <span className="lbl" lang="es">
+                  kun
+                </span>{' '}
+                {k.kun.join('・')}
+              </>
+            )}
+          </span>
+        )}
+        {examples.map((x) => (
+          <span key={plain(x.text)} className="kex">
+            <span lang="ja">{plain(x.text)}</span>
+            {x.reading ? (
+              <span className="sub" lang="ja">
+                {' '}
+                {x.reading}
+              </span>
+            ) : null}
+            <span className="sub"> · {x.meaning ?? ''}</span>
+            {x.mine ? <span className="mine"> tuya</span> : null}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

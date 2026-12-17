@@ -18,8 +18,8 @@ export function useClassHints() {
 
 const POINTS: { icon: IconName; title: string; body: string }[] = [
   { icon: 'keyboard', title: 'Escribe con el teclado', body: 'Cada Intro es una línea nueva. Lo que escribas en hiragana pasa a kanji (con «Deshacer» si no lo quieres).' },
-  { icon: 'pen', title: 'Toca una línea para cambiarla', body: 'Corrígela, márcala como duda o bórrala.' },
-  { icon: 'search', title: 'Selecciona una palabra para consultarla', body: 'Mantén el dedo encima para seleccionarla: ves la lectura y el significado, y va a tu repaso.' },
+  { icon: 'search', title: 'Toca un kanji para consultarlo', body: 'Ves la lectura y el significado, y la palabra va a tu repaso. También puedes seleccionar cualquier parte de la línea.' },
+  { icon: 'pen', title: 'Toca el resto de la línea para cambiarla', body: 'El kana o el espacio vacío a la derecha: corrígela, márcala como duda o bórrala.' },
   { icon: 'plus', title: 'Una sección por actividad', body: 'Cuando cambiéis de actividad, toca «+ Sección». «Terminar» cierra la clase.' },
 ];
 
@@ -90,7 +90,7 @@ export function LookupHint({ onDone }: { onDone: () => void }) {
     <div className="hint-lookup">
       <Callout
         title="¿No sabes leer una palabra?"
-        body="Selecciónala (mantén el dedo encima, o arrastra con el ratón) para ver su lectura y significado. Lo que consultes irá a tu repaso."
+        body="Toca el kanji para ver su lectura y significado (o selecciona un trozo de la línea). Lo que consultes irá a tu repaso."
         step="2 de 2"
         onDone={onDone}
         footer={

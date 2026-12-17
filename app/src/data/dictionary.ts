@@ -133,7 +133,8 @@ function toWord(i: number, asText?: string): DictWord {
   const es = senses.flatMap((s) => s[1]);
   const en = senses.flatMap((s) => s[2]);
   const text = asText ?? ks[0] ?? rs[0];
-  const reading = rs[0];
+  // The everyday reading of a lone kanji (他 → ほか, not た) when the entry lists it.
+  const reading = USUAL[text] && rs.includes(USUAL[text]) ? USUAL[text] : rs[0];
   return {
     text: toMarkup(text, reading),
     reading,
@@ -141,6 +142,8 @@ function toWord(i: number, asText?: string): DictWord {
     pos: posLabel(codes),
     verbClass: verbClassOf(codes),
     lang: es.length ? 'es' : 'en',
+    // every reading of this spelling, across entries (他 is listed once as た and once as ほか)
+    readings: Array.from(new Set([...rs, ...(byText?.get(text) ?? []).flatMap((j) => words!.e[j][1])])).filter((r) => !/[ァ-ヺ]/.test(r)),
   };
 }
 
@@ -187,7 +190,7 @@ export function findWord(jp: string, conjugated = true): DictWord | undefined {
 }
 
 // Everyday readings of single kanji the frequency data gets wrong (下 is した, not もと).
-const USUAL: Record<string, string> = { 下: 'した', 上: 'うえ', 前: 'まえ', 後: 'あと', 人: 'ひと', 中: 'なか', 外: 'そと', 今: 'いま', 時: 'とき', 何: 'なに', 私: 'わたし', 方: 'ほう', 日: 'ひ', 間: 'あいだ', 年: 'とし', 月: 'つき', 名: 'な', 家: 'いえ', 気: 'き', 物: 'もの', 所: 'ところ', 事: 'こと', 話: 'はなし' };
+const USUAL: Record<string, string> = { 下: 'した', 上: 'うえ', 前: 'まえ', 後: 'あと', 人: 'ひと', 中: 'なか', 外: 'そと', 今: 'いま', 時: 'とき', 何: 'なに', 私: 'わたし', 方: 'ほう', 日: 'ひ', 間: 'あいだ', 年: 'とし', 月: 'つき', 名: 'な', 家: 'いえ', 気: 'き', 物: 'もの', 所: 'ところ', 事: 'こと', 話: 'はなし', 他: 'ほか', 先: 'さき', 次: 'つぎ', 色: 'いろ', 力: 'ちから', 心: 'こころ', 国: 'くに', 道: 'みち' };
 
 /**
  * Of several entries written the same way, the one meant in running text: the usual reading
@@ -337,3 +340,23 @@ export function gradeTotals(): Record<number, number> {
 
 /** Kept for call sites written against a Map. */
 export const kanjiByChar = { get: getKanji };
+
+const exampleCache = new Map<string, DictWord[]>();
+/** Common dictionary words written with this kanji, most frequent first (他 → 他人, その他…). */
+export function wordsWithKanji(ch: string, n = 4): DictWord[] {
+  if (!words) return [];
+  const key = `${ch}:${n}`;
+  const hit = exampleCache.get(key);
+  if (hit) return hit;
+  const out: DictWord[] = [];
+  for (let i = 0; i < words.e.length && out.length < n; i++) {
+    const [ks, , senses, freq] = words.e[i];
+    const k = ks[0];
+    if (!k || k === ch || !k.includes(ch) || freq >= 99 || k.length > 4) continue;
+    // with the Spanish pack, only words that have a Spanish meaning
+    if (hasSpanish() && !senses.some((x) => x[1].length)) continue;
+    out.push(toWord(i));
+  }
+  exampleCache.set(key, out);
+  return out;
+}

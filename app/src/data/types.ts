@@ -143,4 +143,6 @@ export type DictWord = {
   note?: string;
   /** 'en' when JMdict has no Spanish gloss and the English one is shown. */
   lang?: 'es' | 'en';
+  /** Every reading the dictionary lists for this spelling (他: ほか, た). */
+  readings?: string[];
 };
