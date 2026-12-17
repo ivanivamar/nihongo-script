@@ -116,7 +116,10 @@ export function ClassMode() {
       timer = setTimeout(() => {
         const sel = window.getSelection();
         if (!sel || sel.isCollapsed) return;
-        const text = sel.toString().replace(/\s+/g, '').trim();
+        // the selected text without any furigana (他ほか → 他)
+        const frag = sel.getRangeAt(0).cloneContents();
+        frag.querySelectorAll('rt, rp').forEach((n) => n.remove());
+        const text = (frag.textContent ?? '').replace(/\s+/g, '').trim();
         const el = (sel.anchorNode instanceof Element ? sel.anchorNode : sel.anchorNode?.parentElement)?.closest<HTMLElement>('[data-line]');
         if (!el || !text || text.length > 40 || !JAPANESE.test(text)) return;
         const lineId = el.dataset.line!;

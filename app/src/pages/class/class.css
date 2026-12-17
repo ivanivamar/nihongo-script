@@ -153,6 +153,11 @@
 .ptext:hover {
   background: var(--paper);
 }
+.ptext rt {
+  /* furigana can't be selected: dragging over a word selects only the word */
+  user-select: none;
+  -webkit-user-select: none;
+}
 .ptext ::selection {
   background: var(--vermilion-highlight);
 }
